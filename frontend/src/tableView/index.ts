@@ -21,6 +21,7 @@ export {
 export { asRecord, asTagList, asText, isFilledBoolean, relationLabel } from './display'
 export type { TableTagValue } from './display'
 export { useTableView } from './useTableView'
+export type { TableViewMode } from './useTableView'
 export {
   COLUMN_DEFAULT_WIDTH,
   COLUMN_MAX_WIDTH,

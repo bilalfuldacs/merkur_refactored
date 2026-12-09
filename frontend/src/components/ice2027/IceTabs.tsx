@@ -7,24 +7,23 @@ import {
   ice2027DashboardPath,
   ice2027EvaluationPath,
   ice2027HubPath,
-  ice2027MediaPath,
   ice2027ProgressPath,
   eventSlugFromSearch,
   useAppPath,
 } from '@/routing'
 import { icePillGroupSx, icePillSx } from './IceChrome'
 
-export type IceTab = 'tasks' | 'questionnaire' | 'evaluation' | 'media' | 'admin' | 'dashboard' | 'progress' | 'events'
+export type IceTab = 'tasks' | 'questionnaire' | 'evaluation' | 'work' | 'admin' | 'dashboard' | 'progress' | 'events'
 
 export function IceTabs({
   current,
   attendant,
   admin,
-  showTasks = false,
 }: {
   current: IceTab
   attendant: boolean
   admin: boolean
+  /** @deprecated My tasks tab removed from Exhibition chrome */
   showTasks?: boolean
 }) {
   const { navigate, search } = useAppPath()
@@ -41,8 +40,6 @@ export function IceTabs({
           navigate(ice2027HubPath(eventSlug))
         } else if (next === 'evaluation') {
           navigate(ice2027EvaluationPath(undefined, eventSlug))
-        } else if (next === 'media') {
-          navigate(ice2027MediaPath(eventSlug))
         } else if (next === 'admin') {
           navigate(ice2027AdminPath(eventSlug))
         } else if (next === 'dashboard') {
@@ -55,11 +52,6 @@ export function IceTabs({
       }}
       sx={icePillGroupSx}
     >
-      {showTasks && attendant ? (
-        <ToggleButton value="tasks" sx={icePillSx}>
-          My tasks
-        </ToggleButton>
-      ) : null}
       {attendant ? (
         <ToggleButton value="questionnaire" sx={icePillSx}>
           Questionnaire
@@ -68,11 +60,6 @@ export function IceTabs({
       {attendant ? (
         <ToggleButton value="evaluation" sx={icePillSx}>
           Evaluation
-        </ToggleButton>
-      ) : null}
-      {attendant || admin ? (
-        <ToggleButton value="media" sx={icePillSx}>
-          Pictures
         </ToggleButton>
       ) : null}
       {admin ? (

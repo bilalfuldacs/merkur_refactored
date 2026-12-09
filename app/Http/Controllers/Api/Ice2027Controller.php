@@ -34,7 +34,7 @@ class Ice2027Controller extends Controller
         abort_unless($ice->isAttendant($user), 403, 'This scouting event is only available to attendants.');
 
         try {
-            return response()->json($ice->questionnaireView($user, $competitor));
+            return response()->json($ice->questionnaireView($user, $competitor, false, $request->boolean('fill')));
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -85,15 +85,16 @@ class Ice2027Controller extends Controller
             'products' => ['present', 'array'],
         ]);
 
+        $helping = $request->boolean('fill');
         try {
-            $message = $ice->saveQuestionnaire((int) $user->ID, $competitor, $data['products']);
+            $message = $ice->saveQuestionnaire((int) $user->ID, $competitor, $data['products'], false, $helping);
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json([
             'message' => $message,
-            ...$ice->questionnaireView($user, $competitor),
+            ...$ice->questionnaireView($user, $competitor, false, $helping),
         ]);
     }
 
@@ -297,6 +298,24 @@ class Ice2027Controller extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    public function work(Request $request): JsonResponse
+    {
+        $ice = $this->iceFor($request);
+        abort_unless($ice->canSee($request->user()), 403, 'This scouting event is only available to attendants and administrators.');
+
+        $event = $ice->event();
+
+        return response()->json([
+            'event' => [
+                'ID' => (int) $event->ID,
+                'slug' => $event->slug,
+                'name' => $event->name,
+                'kind' => ($event->kind ?? 'exhibition') === 'market_visit' ? 'market_visit' : 'exhibition',
+            ],
+            ...$ice->workBoard(),
+        ]);
     }
 
     public function media(Request $request): JsonResponse

@@ -121,7 +121,59 @@ export type IceBootstrap = {
   rating_scale?: Record<string, string>
   theme_worlds?: string[]
   video_max_bytes?: number
+  lists?: IceQuestionnaireLists
   event?: IceEvent
+}
+
+export type IceDraftShortcut = {
+  draft_key: string
+  game_name: string
+  updated_at?: string
+  storage_ID?: number
+  by?: string
+}
+
+export type IceDraftCard = {
+  ID: number
+  storage_ID?: number
+  name: string
+  resume: 'own' | 'help' | 'open'
+  drafts: IceDraftShortcut[]
+}
+
+export type IceFilledCard = {
+  ID: number
+  name: string
+  game_name: string
+  game_ID: number
+}
+
+export type IceBucketCard = {
+  name: string
+  game_name: string
+  edit: string
+}
+
+export type IceCoveredGame = {
+  name: string
+  game_ID: number
+  filled_by: number[]
+  photos: IceProgressPhoto[]
+}
+
+export type IceCoveredFolder = {
+  ID: number
+  name: string
+  team_ID: number
+  games: IceCoveredGame[]
+}
+
+export type IceQuestionnaireLists = {
+  assigned_drafts: IceDraftCard[]
+  outside_drafts: IceDraftCard[]
+  outside_filled: IceFilledCard[]
+  open_bucket: IceBucketCard[]
+  covered: IceCoveredFolder[]
 }
 
 export type IceProgressPhoto = {
@@ -172,11 +224,19 @@ export type IceStandardProduct = {
   /** 'show' (default) or 'field' (played live in a casino: market, venue, bets, denominations expected). */
   played_at?: string
   field_market?: string
+  field_market_id?: number | string
   field_venue?: string
+  field_venue_id?: number | string
   functionality?: string[]
+  mechanics_other?: string
+  combined_option?: 'yes' | 'no' | ''
+  bonus_enhancements?: string[]
+  bonus_enhancements_other?: string
   mechanics_description?: string
+  key_takeaways?: string
   no_of_pots?: string | number
   win_lines?: string
+  denomination_currency?: string
   denomination?: string
   denominations?: string[]
   denomination_other?: string
@@ -204,6 +264,7 @@ export type IceScoutProduct = IceStandardProduct &
   IceMultigameProduct & {
     is_new_product?: boolean
     game_name?: string
+    game_ID?: number
     game_ids?: number[]
     /** Personal evaluation, kept in the user's own evaluation store and stripped from the shared questionnaire. */
     rating?: IceProductRating
@@ -234,6 +295,12 @@ export type IceQuestionnaireHistory = {
   is_current?: boolean
 }
 
+export type IceFieldLocation = {
+  id: number
+  name: string
+  venues: Array<{ id: number; name: string }>
+}
+
 export type IceQuestionnairePayload = {
   competitor: IceCompetitor
   products: IceQuestionnaireProducts
@@ -245,6 +312,7 @@ export type IceQuestionnairePayload = {
   mechanics_options?: Record<string, string>
   mechanics_help?: Record<string, string>
   theme_worlds?: string[]
+  field_locations?: IceFieldLocation[]
   open?: boolean
   need_competitor_name?: boolean
   force_new_product?: boolean
@@ -255,6 +323,7 @@ export type IceQuestionnairePayload = {
   history?: IceQuestionnaireHistory[]
   started?: boolean
   complete?: boolean
+  helping?: boolean
   message?: string
 }
 
@@ -287,6 +356,38 @@ export const ICE_MECHANICS_OPTIONS = {
 } as const
 
 /** Short shared definitions so teams use the same words for each mechanic. */
+export const ICE_BONUS_ENHANCEMENTS: Record<string, string> = {
+  boost: 'Boost',
+  character_driven_prize: 'Character-Driven Prize Addition',
+  clone: 'Clone',
+  collect: 'Collect',
+  collect_and_clear: 'Collect & Clear',
+  double_reels: 'Double Reels',
+  extra_spins: 'Extra Spins',
+  multiplier: 'Multiplier',
+  reel_expand: 'Reel Expand',
+  second_screen_feature: 'Second Screen Feature',
+  split: 'Split',
+  sticky_symbols: 'Sticky Symbols',
+  symbol_upgrade: 'Symbol Upgrade',
+}
+
+export const ICE_BONUS_HELP: Record<string, string> = {
+  boost: 'A prize, symbol, or meter is increased during the feature.',
+  character_driven_prize: 'A character adds extra prizes onto the screen.',
+  clone: 'A symbol or prize is copied onto other positions.',
+  collect: 'Values or symbols are gathered and paid as a prize.',
+  collect_and_clear: 'Collected prizes are paid and then removed so the feature can continue.',
+  double_reels: 'Extra reels are added, or the reels are doubled for the feature.',
+  extra_spins: 'The feature awards more spins than it started with.',
+  multiplier: 'A win or prize is multiplied by a value.',
+  reel_expand: 'A reel grows and shows more positions.',
+  second_screen_feature: 'The feature plays on a separate screen from the base reels.',
+  split: 'A symbol splits into more than one symbol.',
+  sticky_symbols: 'Symbols stay in place for the following spins.',
+  symbol_upgrade: 'A symbol changes into a higher-paying symbol.',
+}
+
 export const ICE_MECHANICS_HELP: Record<string, string> = {
   hold_and_spin: 'Symbols lock in place and the remaining positions spin again until the feature ends.',
   perceived_persistence: 'The game looks as if progress carries over, but it is not really stored for a later session.',
@@ -393,8 +494,9 @@ export function getIce2027(): Promise<IceBootstrap> {
   return apiRequest<IceBootstrap>(withEvent('/ice2027'))
 }
 
-export function getIceQuestionnaire(competitorId: number): Promise<IceQuestionnairePayload> {
-  return apiRequest<IceQuestionnairePayload>(withEvent(`/ice2027/questionnaire/${competitorId}`))
+export function getIceQuestionnaire(competitorId: number, options?: { fill?: boolean }): Promise<IceQuestionnairePayload> {
+  const path = `/ice2027/questionnaire/${competitorId}${options?.fill ? '?fill=1' : ''}`
+  return apiRequest<IceQuestionnairePayload>(withEvent(path))
 }
 
 export function getIceOpenQuestionnaire(): Promise<IceQuestionnairePayload> {
@@ -404,8 +506,10 @@ export function getIceOpenQuestionnaire(): Promise<IceQuestionnairePayload> {
 export function saveIceQuestionnaire(
   competitorId: number,
   products: IceQuestionnaireProducts,
+  options?: { fill?: boolean },
 ): Promise<IceQuestionnairePayload & { message: string }> {
-  return apiRequest<IceQuestionnairePayload & { message: string }>(withEvent(`/ice2027/questionnaire/${competitorId}`), {
+  const path = `/ice2027/questionnaire/${competitorId}${options?.fill ? '?fill=1' : ''}`
+  return apiRequest<IceQuestionnairePayload & { message: string }>(withEvent(path), {
     method: 'PUT',
     body: { products },
   })
@@ -462,6 +566,32 @@ export function deleteIceDraft(competitorId: number, draftKey: string): Promise<
 
 export function getIceMedia(): Promise<IceMediaLibrary> {
   return apiRequest<IceMediaLibrary>(withEvent('/ice2027/media'))
+}
+
+export type IceWorkGame = {
+  name: string
+  questionnaire: 'done' | 'open'
+  evaluation: 'done' | 'open'
+  is_new: boolean
+  photos: IceProgressPhoto[]
+}
+
+export type IceWorkCompetitor = {
+  competitor: string
+  open: number
+  done: number
+  games: IceWorkGame[]
+}
+
+export type IceWorkBoard = {
+  event?: IceEvent & { kind?: 'exhibition' | 'market_visit' }
+  open: number
+  done: number
+  competitors: IceWorkCompetitor[]
+}
+
+export function getIceWork(): Promise<IceWorkBoard> {
+  return apiRequest<IceWorkBoard>(withEvent('/ice2027/work'))
 }
 
 export type IceGameMediaPhoto = IceProgressPhoto & { can_delete?: boolean }

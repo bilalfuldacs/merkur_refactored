@@ -1,9 +1,12 @@
 import { apiRequest } from './client'
 
+export type ScoutEventKind = 'exhibition' | 'market_visit'
+
 export type ScoutMenuEvent = {
   ID: number
   slug: string
   name: string
+  kind: ScoutEventKind
   year: number | null
   icon: string
   active: boolean
@@ -15,6 +18,7 @@ export type ScoutEventRecord = {
   ID: number
   slug: string
   name: string
+  kind: ScoutEventKind
   year: number | null
   icon: string
   active: boolean
@@ -34,6 +38,7 @@ export function createScoutEvent(body: {
   slug?: string
   year?: number | null
   icon?: string
+  kind?: ScoutEventKind
 }): Promise<{ message: string; events: ScoutEventRecord[] }> {
   return apiRequest<{ message: string; events: ScoutEventRecord[] }>('/scout/admin/events', {
     method: 'POST',
@@ -43,7 +48,7 @@ export function createScoutEvent(body: {
 
 export function updateScoutEvent(
   slug: string,
-  body: { name: string; year?: number | null; icon?: string; active: boolean },
+  body: { name: string; year?: number | null; icon?: string; active: boolean; kind?: ScoutEventKind },
 ): Promise<{ message: string; events: ScoutEventRecord[] }> {
   return apiRequest<{ message: string; events: ScoutEventRecord[] }>(`/scout/admin/events/${slug}`, {
     method: 'PATCH',

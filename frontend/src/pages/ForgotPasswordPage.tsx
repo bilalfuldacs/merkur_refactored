@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthShell headerVariant="light">
+    <AuthShell>
       <Container maxWidth="lg" sx={{ width: '100%' }}>
         <Box
           sx={{

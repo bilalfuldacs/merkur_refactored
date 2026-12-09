@@ -1,4 +1,7 @@
 import Box from '@mui/material/Box'
+import Tooltip from '@mui/material/Tooltip'
+import Typography from '@mui/material/Typography'
+import { useAuthFileUrl } from '@/components/docs/format'
 
 const roleRadius: Record<number, string> = {
   1: '50%',
@@ -28,9 +31,13 @@ export type UserAvatarUser = {
   lastname?: string | null
   username?: string | null
   name?: string | null
+  name_COMBINED?: string | null
   bcolor?: string | null
   color?: string | null
   role_ID?: number | null
+  role?: { name?: string | null } | string | null
+  jobtitle?: string | null
+  avatar_url?: string | null
 }
 
 export type UserAvatarProps = {
@@ -39,6 +46,7 @@ export type UserAvatarProps = {
   decolorize?: boolean
   deputy?: boolean
   selected?: boolean
+  showHoverDetails?: boolean
   onClick?: () => void
 }
 
@@ -52,6 +60,9 @@ function initialsFor(user: UserAvatarUser | null): string {
 }
 
 export function displayName(user: UserAvatarUser | null): string {
+  if (user?.name_COMBINED?.trim()) {
+    return user.name_COMBINED.trim()
+  }
   if (user?.name?.trim()) {
     return user.name.trim()
   }
@@ -60,25 +71,36 @@ export function displayName(user: UserAvatarUser | null): string {
   return name || user?.username || 'User'
 }
 
+function roleLabel(user: UserAvatarUser | null): string {
+  const role = user?.role
+  if (typeof role === 'string') {
+    return role.trim()
+  }
+  return role?.name?.trim() || user?.jobtitle?.trim() || ''
+}
+
 export function UserAvatar({
   user,
   size = 'sm',
   decolorize = false,
   deputy = false,
   selected = false,
+  showHoverDetails = false,
   onClick,
 }: UserAvatarProps) {
   const dimensions = sizes[size]
   const roleId = user?.role_ID ?? 0
   const bcolor = user?.bcolor || '#424242'
   const clickable = Boolean(onClick)
+  const photoSrc = useAuthFileUrl(user?.avatar_url ?? null)
+  const name = displayName(user)
+  const role = roleLabel(user)
 
-  return (
+  const avatar = (
     <Box
       component={clickable ? 'button' : 'span'}
       type={clickable ? 'button' : undefined}
-      title={displayName(user)}
-      aria-label={displayName(user)}
+      aria-label={name}
       aria-pressed={clickable ? selected : undefined}
       onClick={onClick}
       sx={{
@@ -102,6 +124,7 @@ export function UserAvatar({
         flexShrink: 0,
         appearance: 'none',
         WebkitAppearance: 'none',
+        overflow: 'hidden',
         filter: decolorize ? 'saturate(23%)' : undefined,
         boxShadow: selected
           ? (theme) => `0 0 0 3px ${theme.palette.info.main}, 0 0 0 5px #fff`
@@ -116,7 +139,39 @@ export function UserAvatar({
         },
       }}
     >
-      {initialsFor(user)}
+      {photoSrc ? (
+        <Box
+          component="img"
+          src={photoSrc}
+          alt=""
+          sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      ) : (
+        initialsFor(user)
+      )}
     </Box>
+  )
+
+  if (!showHoverDetails) {
+    return avatar
+  }
+
+  return (
+    <Tooltip
+      arrow
+      placement="bottom"
+      title={
+        <Box sx={{ py: 0.25, px: 0.25, minWidth: 120 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: 13, lineHeight: 1.2 }}>{name}</Typography>
+          {role ? (
+            <Typography sx={{ fontSize: 12, opacity: 0.85, mt: 0.25, lineHeight: 1.2 }}>{role}</Typography>
+          ) : null}
+        </Box>
+      }
+    >
+      <Box component="span" sx={{ display: 'inline-flex', lineHeight: 0 }}>
+        {avatar}
+      </Box>
+    </Tooltip>
   )
 }

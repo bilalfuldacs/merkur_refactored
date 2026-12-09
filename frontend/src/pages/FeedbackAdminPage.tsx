@@ -138,7 +138,17 @@ export default function FeedbackAdminPage() {
     setBusy(true)
     setMessage('')
     try {
-      await downloadFeedbackExport(filterQuery())
+      const query = filterQuery()
+      await downloadFeedbackExport({
+        per_page: String(query.per_page),
+        status: query.status,
+        department: query.department,
+        feedback_type: query.feedback_type,
+        priority: query.priority,
+        date_from: query.date_from,
+        date_to: query.date_to,
+        q: query.q,
+      })
       setError(false)
       setMessage('CSV export downloaded.')
     } catch (caught) {

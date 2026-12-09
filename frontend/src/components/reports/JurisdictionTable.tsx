@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowUpOutlinedIcon from '@mui/icons-material/KeyboardArrowUpOutlined'
+import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined'
 import SearchIcon from '@mui/icons-material/Search'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
@@ -15,7 +16,7 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import type { InstallationJurisdiction } from '@/api'
-import { AppTextField } from '@/components/ui'
+import { AppButton, AppTextField } from '@/components/ui'
 import { UserAvatar } from '@/components/user'
 import { tableBrowsePath } from '@/config/tablePages'
 import { useI18n } from '@/i18n'
@@ -30,6 +31,15 @@ const headerSx = {
   whiteSpace: 'nowrap',
 } as const
 
+function parseCount(value: string): number | null {
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    return null
+  }
+  const n = Number(trimmed)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
 export function JurisdictionTable({
   rows,
   decolorize = false,
@@ -41,10 +51,30 @@ export function JurisdictionTable({
   const { t, locale } = useI18n()
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
+  const [installedFrom, setInstalledFrom] = useState('')
+  const [installedTo, setInstalledTo] = useState('')
+  const [minLive, setMinLive] = useState('')
+  const [minTest, setMinTest] = useState('')
+  const [minPlanned, setMinPlanned] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
+
+  const filtersDirty =
+    filter !== 'all' ||
+    query.trim() !== '' ||
+    installedFrom !== '' ||
+    installedTo !== '' ||
+    minLive !== '' ||
+    minTest !== '' ||
+    minPlanned !== ''
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
+    const from = installedFrom.trim()
+    const to = installedTo.trim()
+    const liveMin = parseCount(minLive)
+    const testMin = parseCount(minTest)
+    const plannedMin = parseCount(minPlanned)
+
     return rows.filter((row) => {
       if (filter === 'live' && row.live <= 0) {
         return false
@@ -53,6 +83,22 @@ export function JurisdictionTable({
         return false
       }
       if (filter === 'planned' && row.planned <= 0) {
+        return false
+      }
+      if (liveMin !== null && row.live < liveMin) {
+        return false
+      }
+      if (testMin !== null && row.test < testMin) {
+        return false
+      }
+      if (plannedMin !== null && row.planned < plannedMin) {
+        return false
+      }
+      const first = typeof row.first_installed === 'string' ? row.first_installed.slice(0, 10) : ''
+      if (from && (!first || first < from)) {
+        return false
+      }
+      if (to && (!first || first > to)) {
         return false
       }
       if (needle === '') {
@@ -64,7 +110,17 @@ export function JurisdictionTable({
         .toLowerCase()
         .includes(needle)
     })
-  }, [filter, query, rows])
+  }, [filter, installedFrom, installedTo, minLive, minPlanned, minTest, query, rows])
+
+  function resetFilters() {
+    setFilter('all')
+    setQuery('')
+    setInstalledFrom('')
+    setInstalledTo('')
+    setMinLive('')
+    setMinTest('')
+    setMinPlanned('')
+  }
 
   return (
     <Box
@@ -108,6 +164,70 @@ export function JurisdictionTable({
           aria-label={t('reports.searchJurisdictionsLabel', 'Search jurisdictions')}
           startIcon={<SearchIcon />}
           sx={{ width: { xs: '100%', sm: 240 } }}
+        />
+        <AppButton
+          size="small"
+          variant="outlined"
+          color="inherit"
+          disabled={!filtersDirty}
+          startIcon={<RestartAltOutlinedIcon />}
+          onClick={resetFilters}
+        >
+          {t('common.resetFilters', 'Reset')}
+        </AppButton>
+      </Box>
+
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: '1fr 1fr',
+            md: 'repeat(5, minmax(0, 1fr))',
+          },
+          gap: 1.25,
+          px: 2,
+          pb: 2,
+        }}
+      >
+        <AppTextField
+          size="small"
+          type="date"
+          label={t('reports.firstInstalledFrom', 'First installed from')}
+          value={installedFrom}
+          onChange={(event) => setInstalledFrom(event.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <AppTextField
+          size="small"
+          type="date"
+          label={t('reports.firstInstalledTo', 'First installed to')}
+          value={installedTo}
+          onChange={(event) => setInstalledTo(event.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <AppTextField
+          size="small"
+          type="number"
+          label={t('reports.minLive', 'Min live')}
+          value={minLive}
+          onChange={(event) => setMinLive(event.target.value)}
+          slotProps={{ htmlInput: { min: 0 } }}
+        />
+        <AppTextField
+          size="small"
+          type="number"
+          label={t('reports.minTest', 'Min test')}
+          value={minTest}
+          onChange={(event) => setMinTest(event.target.value)}
+          slotProps={{ htmlInput: { min: 0 } }}
+        />
+        <AppTextField
+          size="small"
+          type="number"
+          label={t('reports.minPlanned', 'Min planned')}
+          value={minPlanned}
+          onChange={(event) => setMinPlanned(event.target.value)}
+          slotProps={{ htmlInput: { min: 0 } }}
         />
       </Box>
 

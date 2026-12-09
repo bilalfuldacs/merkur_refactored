@@ -72,6 +72,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/me/profile', [AuthController::class, 'profile']);
     Route::patch('/me', [AuthController::class, 'update']);
     Route::post('/me/password', [AuthController::class, 'password']);
+    Route::get('/me/avatar', [AuthController::class, 'avatar']);
+    Route::post('/me/avatar', [AuthController::class, 'uploadAvatar']);
+    Route::delete('/me/avatar', [AuthController::class, 'destroyAvatar']);
     Route::post('/logout', [AuthController::class, 'destroy']);
     Route::get('/people-markets', [PeopleMarketsController::class, 'index']);
     Route::get('/people-markets/report', [MarketReportController::class, 'show']);
@@ -241,6 +244,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('ice2027/photo', [Ice2027Controller::class, 'photo']);
     Route::post('ice2027/photo', [Ice2027Controller::class, 'uploadPhoto']);
     Route::post('ice2027/photo/delete', [Ice2027Controller::class, 'deletePhoto']);
+    Route::get('ice2027/work', [Ice2027Controller::class, 'work']);
     Route::get('ice2027/media', [Ice2027Controller::class, 'media']);
     Route::get('ice2027/game-media', [Ice2027Controller::class, 'gameMedia']);
     Route::post('ice2027/draft', [Ice2027Controller::class, 'saveDraft']);

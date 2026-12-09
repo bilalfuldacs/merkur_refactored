@@ -7,6 +7,7 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined'
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined'
 import Box from '@mui/material/Box'
+import type { SxProps, Theme } from '@mui/material/styles'
 import Divider from '@mui/material/Divider'
 import Typography from '@mui/material/Typography'
 import { createCommunityPost, getHomeDashboard } from '@/api'
@@ -18,6 +19,7 @@ import { tableBrowsePath } from '@/config/tablePages'
 import { reportPath } from '@/config/reports'
 import { useI18n } from '@/i18n'
 import { APP_PATHS, useAppPath } from '@/routing'
+import { FeatureUpdatesShowcase } from './FeatureUpdatesShowcase'
 import { displayName, excerptNote, formatAgo } from './format'
 import { iconForHomeKey } from './homeIcons'
 
@@ -92,7 +94,17 @@ export function HomeColumns() {
             modified_at: post.mod_date,
             num_likes: post.num_likes,
             num_comments: post.num_comments,
-            editor: post.editor,
+            editor: post.editor
+              ? {
+                  ID: post.editor.ID,
+                  firstname: post.editor.firstname,
+                  lastname: post.editor.lastname,
+                  initials: post.editor.initials,
+                  bcolor: post.editor.bcolor ?? null,
+                  color: post.editor.color ?? null,
+                  role_ID: post.editor.role_ID ?? null,
+                }
+              : null,
           },
           ...current.posts,
         ],
@@ -114,10 +126,11 @@ export function HomeColumns() {
         gridTemplateRows: { xs: 'repeat(3, minmax(50vh, auto))', lg: 'minmax(0, 1fr)' },
         gap: 2,
         width: '100%',
-        py: 2,
+        py: { xs: 1, md: 1.5 },
       }}
     >
-      <FeedPane>
+      {/* Mobile: Latest Changes sits at the bottom; desktop: left column */}
+      <FeedPane sx={{ order: { xs: 3, lg: 1 } }}>
         {dashboard.changes.length === 0 ? (
           <EmptyLabel>{t('home.noChanges', 'No recent changes')}</EmptyLabel>
         ) : (
@@ -147,6 +160,7 @@ export function HomeColumns() {
       <Box
         sx={{
           ...paneScrollSx,
+          order: { xs: 1, lg: 2 },
           borderRadius: 3,
           border: '1px solid',
           borderColor: 'divider',
@@ -172,6 +186,8 @@ export function HomeColumns() {
         >
           {greeting}
         </Typography>
+
+        <FeatureUpdatesShowcase />
 
         <SectionLabel>{t('home.reports', 'Reports')}</SectionLabel>
         <MiniCardGrid>
@@ -208,7 +224,7 @@ export function HomeColumns() {
         </MiniCardGrid>
       </Box>
 
-      <FeedPane>
+      <FeedPane sx={{ order: { xs: 2, lg: 3 } }}>
         <Box
           component="form"
           onSubmit={handleDraftSubmit}
@@ -250,7 +266,13 @@ export function HomeColumns() {
   )
 }
 
-function FeedPane({ children }: { children: ReactNode }) {
+function FeedPane({
+  children,
+  sx,
+}: {
+  children: ReactNode
+  sx?: SxProps<Theme>
+}) {
   return (
     <Box
       sx={{
@@ -260,6 +282,7 @@ function FeedPane({ children }: { children: ReactNode }) {
         bgcolor: 'transparent',
         border: 0,
         boxShadow: 'none',
+        ...sx,
       }}
     >
       {children}

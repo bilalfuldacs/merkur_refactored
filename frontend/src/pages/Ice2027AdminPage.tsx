@@ -263,12 +263,7 @@ export default function Ice2027AdminPage() {
             {t('ice.adminIntro', 'Mark attendants, assign them to scouting teams, then add competitors and games.')}
           </IceHero>
 
-          <IceTabs
-            current="admin"
-            attendant={Boolean(payload?.users.find((person) => person.ID === user?.ID)?.iceattendent2027 ?? user?.iceattendent2027)}
-            admin
-            showTasks={Boolean(payload?.users.find((person) => person.ID === user?.ID)?.iceattendent2027 ?? user?.iceattendent2027)}
-          />
+          <IceTabs current="admin" attendant admin />
 
           {failed ? (
             <Alert severity="warning" sx={{ mb: 2 }}>
@@ -417,7 +412,7 @@ export default function Ice2027AdminPage() {
                                 checked={attendantAllChecked}
                                 indeterminate={attendantAllIndeterminate}
                                 onChange={(event) => setVisibleAttendants(event.target.checked)}
-                                inputProps={{ 'aria-label': 'Select or clear visible attendants' }}
+                                slotProps={{ input: { 'aria-label': 'Select or clear visible attendants' } }}
                                 sx={{ p: 0.25 }}
                               />
                               <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
@@ -432,7 +427,7 @@ export default function Ice2027AdminPage() {
                                 checked={manageAllChecked}
                                 indeterminate={manageAllIndeterminate}
                                 onChange={(event) => setVisibleManage(event.target.checked)}
-                                inputProps={{ 'aria-label': 'Select or clear visible full access' }}
+                                slotProps={{ input: { 'aria-label': 'Select or clear visible full access' } }}
                                 sx={{ p: 0.25 }}
                               />
                               <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
@@ -455,7 +450,7 @@ export default function Ice2027AdminPage() {
                                   size="small"
                                   checked={access.attendant}
                                   onChange={(event) => setAttendantChecked(person.ID, event.target.checked)}
-                                  inputProps={{ 'aria-label': `Attendant ${personLabel(person)}` }}
+                                  slotProps={{ input: { 'aria-label': `Attendant ${personLabel(person)}` } }}
                                 />
                               </TableCell>
                               <TableCell align="center">
@@ -463,7 +458,7 @@ export default function Ice2027AdminPage() {
                                   size="small"
                                   checked={access.manage}
                                   onChange={(event) => setManageChecked(person.ID, event.target.checked)}
-                                  inputProps={{ 'aria-label': `Full access ${personLabel(person)}` }}
+                                  slotProps={{ input: { 'aria-label': `Full access ${personLabel(person)}` } }}
                                 />
                               </TableCell>
                             </TableRow>

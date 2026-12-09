@@ -1,5 +1,15 @@
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined'
 import Box from '@mui/material/Box'
+import Collapse from '@mui/material/Collapse'
+import FormControl from '@mui/material/FormControl'
+import IconButton from '@mui/material/IconButton'
+import MenuItem from '@mui/material/MenuItem'
+import Select from '@mui/material/Select'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
@@ -7,6 +17,13 @@ import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import type { MarketReportMatrix, MarketReportMatrixCell, MarketReportProperty } from '@/api'
+import { UserAvatar } from '@/components/user'
+import { AppButton } from '@/components/ui'
+import { tableBrowsePath } from '@/config/tablePages'
+import { useI18n } from '@/i18n'
+import { useAppPath } from '@/routing'
+import { useReportSnippet } from './ReportSnippetContext'
+import { TopicEditDialog } from './TopicEditDialog'
 
 export function emptyLabel(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') {
@@ -91,6 +108,9 @@ export function ReportSection({
   title,
   cadence,
   exec = true,
+  editableRows,
+  notesKey,
+  notesValue,
   children,
 }: {
   id: string
@@ -98,56 +118,191 @@ export function ReportSection({
   title: string
   cadence: string
   exec?: boolean
+  /** Property rows that can be edited in a focused topic dialog. */
+  editableRows?: MarketReportProperty[]
+  notesKey?: string
+  notesValue?: string | null
   children: ReactNode
 }) {
+  const { t } = useI18n()
+  const { navigate } = useAppPath()
+  const snippet = useReportSnippet()
+  const [editing, setEditing] = useState(false)
+  const expanded = snippet ? snippet.expandedId === id : true
+  const ownerId = snippet?.owners[id] ?? null
+  const owner = useMemo(
+    () => snippet?.stakeholders.find((person) => person.ID === ownerId) ?? null,
+    [ownerId, snippet?.stakeholders],
+  )
+  const canTopicEdit = Boolean(
+    snippet?.canEdit && snippet.marketTable && snippet.marketId && (editableRows?.length || notesKey),
+  )
+
+  function toggle() {
+    if (!snippet) {
+      return
+    }
+    snippet.setExpandedId(expanded ? null : id)
+  }
+
+  function handleEdit() {
+    if (!snippet) {
+      return
+    }
+    snippet.openSnippet(id)
+    if (canTopicEdit) {
+      setEditing(true)
+      return
+    }
+    if (snippet.canEdit && snippet.marketTable && snippet.marketId) {
+      navigate(`${tableBrowsePath(snippet.marketTable)}?id=${snippet.marketId}`)
+    }
+  }
+
   return (
-    <Box id={id} sx={{ mb: 4, ...(!exec ? execHiddenSx : null) }}>
+    <Box id={id} sx={{ mb: 2, ...(!exec ? execHiddenSx : null) }}>
       <Box
         sx={{
-          display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: 2,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-          mt: 5,
-          mb: 2,
-          pb: 1,
+          border: '1px solid',
+          borderColor: expanded ? 'secondary.main' : 'divider',
+          borderRadius: 2,
+          bgcolor: 'common.white',
+          boxShadow: expanded ? 2 : 0,
+          overflow: 'hidden',
         }}
       >
-        <Typography
-          component="h2"
+        <Box
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             gap: 1,
-            fontWeight: 800,
-            fontSize: 22,
-            counterIncrement: 'report',
-            '&::before': { content: 'counter(report, upper-roman) ". "', fontSize: '0.88em' },
+            px: { xs: 1.5, md: 2 },
+            py: 1.25,
+            bgcolor: expanded ? 'rgba(0, 159, 227, 0.06)' : 'grey.50',
+            borderBottom: expanded ? '1px solid' : 0,
+            borderColor: 'divider',
           }}
         >
-          {icon}
-          {title}
-        </Typography>
-        <Box sx={{ display: { xs: 'none', xl: 'block' } }}>
+          <Box
+            component="button"
+            type="button"
+            onClick={toggle}
+            aria-expanded={expanded}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              flex: 1,
+              minWidth: 200,
+              border: 0,
+              p: 0,
+              bgcolor: 'transparent',
+              cursor: 'pointer',
+              textAlign: 'left',
+              font: 'inherit',
+              color: 'inherit',
+            }}
+          >
+            {expanded ? <ExpandLessIcon color="action" /> : <ExpandMoreIcon color="action" />}
+            <Typography
+              component="h2"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                fontWeight: 800,
+                fontSize: { xs: 16, md: 18 },
+                counterIncrement: 'report',
+                m: 0,
+                '&::before': { content: 'counter(report, upper-roman) ". "', fontSize: '0.88em' },
+              }}
+            >
+              {icon}
+              {title}
+            </Typography>
+          </Box>
+
           <Box
             component="span"
-            sx={{ px: 1, py: 0.25, borderRadius: 1, bgcolor: 'info.main', color: 'common.white', fontSize: 12, fontWeight: 800 }}
+            sx={{
+              px: 1,
+              py: 0.25,
+              borderRadius: 1,
+              bgcolor: 'info.main',
+              color: 'common.white',
+              fontSize: 11,
+              fontWeight: 800,
+              flexShrink: 0,
+            }}
           >
             {cadence}
           </Box>
+
+          {snippet ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+              {owner ? <UserAvatar user={owner} size="sm" decolorize={snippet.decolorize} /> : <PersonOutlineOutlinedIcon sx={{ color: 'text.secondary', fontSize: 20 }} />}
+              <FormControl size="small" sx={{ minWidth: 140 }}>
+                <Select
+                  displayEmpty
+                  value={ownerId ?? ''}
+                  onChange={(event) => {
+                    const value = String(event.target.value)
+                    snippet.setOwner(id, value === '' ? null : Number(value))
+                  }}
+                  renderValue={(selected) => {
+                    if (String(selected ?? '') === '') {
+                      return t('market.owner', 'Owner')
+                    }
+                    const person = snippet.stakeholders.find((entry) => entry.ID === Number(selected))
+                    return person
+                      ? [person.firstname, person.lastname].filter(Boolean).join(' ') || person.initials || t('market.owner', 'Owner')
+                      : t('market.owner', 'Owner')
+                  }}
+                  sx={{ bgcolor: 'common.white', fontSize: 13, height: 36 }}
+                >
+                  <MenuItem value="">
+                    <em>{t('market.unassigned', 'Unassigned')}</em>
+                  </MenuItem>
+                  {snippet.stakeholders.map((person) => (
+                    <MenuItem key={person.ID} value={person.ID}>
+                      {[person.firstname, person.lastname].filter(Boolean).join(' ') || person.initials || `#${person.ID}`}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          ) : null}
+
+          {snippet?.canEdit ? (
+            <AppButton size="small" variant="outlined" color="secondary" startIcon={<EditOutlinedIcon />} onClick={handleEdit}>
+              {t('common.edit', 'Edit')}
+            </AppButton>
+          ) : (
+            <IconButton size="small" onClick={toggle} aria-label={expanded ? t('common.collapse', 'Collapse') : t('common.expand', 'Expand')}>
+              {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            </IconButton>
+          )}
         </Box>
+
+        <Collapse in={expanded} timeout="auto" unmountOnExit={false}>
+          <Box sx={{ p: { xs: 1.5, md: 2.5 } }}>{children}</Box>
+        </Collapse>
       </Box>
-      <Box sx={{ display: { xl: 'none' }, mb: 2 }}>
-        <Box
-          component="span"
-          sx={{ px: 1, py: 0.25, borderRadius: 1, bgcolor: 'info.main', color: 'common.white', fontSize: 12, fontWeight: 800 }}
-        >
-          {cadence}
-        </Box>
-      </Box>
-      {children}
+
+      {canTopicEdit && snippet?.marketTable && snippet.marketId ? (
+        <TopicEditDialog
+          open={editing}
+          title={title}
+          table={snippet.marketTable}
+          recordId={snippet.marketId}
+          rows={editableRows}
+          notesKey={notesKey}
+          notesValue={notesValue}
+          onClose={() => setEditing(false)}
+          onSaved={snippet.onTopicSaved}
+        />
+      ) : null}
     </Box>
   )
 }

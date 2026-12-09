@@ -40,6 +40,7 @@ export const APP_PATHS = {
   ice2027DashboardGame: '/ice2027/dashboard/game',
   ice2027Progress: '/ice2027/progress',
   ice2027Media: '/ice2027/media',
+  ice2027Work: '/ice2027/work',
   scoutEvents: '/scout/events',
   productGamesList: '/products/games-list',
   productGamesDocsPackage: '/products/games-list/docs-package',
@@ -71,11 +72,24 @@ export function installationsReportPath(versionId: number): string {
   return `${APP_PATHS.installationsReport}?v=${versionId}`
 }
 
-export function ice2027QuestionnairePath(competitorId: number, eventSlug?: string): string {
+export function ice2027QuestionnairePath(
+  competitorId: number,
+  eventSlug?: string,
+  options?: { draft?: string; fill?: boolean; edit?: string },
+): string {
   const query = new URLSearchParams()
   query.set('c', String(competitorId))
   if (eventSlug) {
     query.set('e', eventSlug)
+  }
+  if (options?.fill) {
+    query.set('fill', '1')
+  }
+  if (options?.draft) {
+    query.set('draft', options.draft)
+  }
+  if (options?.edit) {
+    query.set('edit', options.edit)
   }
   return `${APP_PATHS.ice2027}?${query.toString()}`
 }
@@ -108,15 +122,33 @@ export function ice2027MediaPath(eventSlug?: string): string {
   return eventSlug ? `${APP_PATHS.ice2027Media}?e=${encodeURIComponent(eventSlug)}` : APP_PATHS.ice2027Media
 }
 
-export function ice2027HubPath(eventSlug?: string): string {
-  return eventSlug ? `${APP_PATHS.ice2027}?e=${encodeURIComponent(eventSlug)}` : APP_PATHS.ice2027
+export function ice2027WorkPath(eventSlug?: string): string {
+  return eventSlug ? `${APP_PATHS.ice2027Work}?e=${encodeURIComponent(eventSlug)}` : APP_PATHS.ice2027Work
 }
 
-export function ice2027OpenQuestionnairePath(eventSlug?: string): string {
+export function ice2027HubPath(eventSlug?: string, tab?: 'mine' | 'covered'): string {
+  const query = new URLSearchParams()
+  if (eventSlug) {
+    query.set('e', eventSlug)
+  }
+  if (tab === 'covered') {
+    query.set('tab', 'covered')
+  }
+  const suffix = query.toString()
+  return suffix === '' ? APP_PATHS.ice2027 : `${APP_PATHS.ice2027}?${suffix}`
+}
+
+export function ice2027OpenQuestionnairePath(eventSlug?: string, options?: { draft?: string; edit?: string }): string {
   const query = new URLSearchParams()
   query.set('open', '1')
   if (eventSlug) {
     query.set('e', eventSlug)
+  }
+  if (options?.draft) {
+    query.set('draft', options.draft)
+  }
+  if (options?.edit) {
+    query.set('edit', options.edit)
   }
   return `${APP_PATHS.ice2027}?${query.toString()}`
 }

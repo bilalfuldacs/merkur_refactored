@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'slug',
     'name',
+    'kind',
     'year',
     'icon',
     'active',
@@ -67,6 +68,7 @@ class ScoutEvent extends Model
             $event = self::query()->create([
                 'slug' => 'ice2027',
                 'name' => 'ICE 2027',
+                'kind' => 'exhibition',
                 'year' => 2027,
                 'icon' => 'fa-igloo',
                 'active' => true,

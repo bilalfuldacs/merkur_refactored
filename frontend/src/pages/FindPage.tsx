@@ -158,7 +158,7 @@ export default function FindPage() {
                             <ListItemText
                               primary={item.title}
                               secondary={item.subtitle}
-                              primaryTypographyProps={{ fontWeight: 800, fontSize: 18 }}
+                              slotProps={{ primary: { sx: { fontWeight: 800, fontSize: 18 } } }}
                             />
                           </ListItemButton>
                         ))}

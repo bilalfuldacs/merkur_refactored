@@ -42,6 +42,7 @@ class ScoutEventService
                 'ID' => (int) $event->ID,
                 'slug' => $event->slug,
                 'name' => $event->name,
+                'kind' => $this->normalizedKind((string) ($event->kind ?? 'exhibition')),
                 'year' => $event->year,
                 'icon' => $event->icon,
                 'active' => (bool) $event->active,
@@ -65,6 +66,7 @@ class ScoutEventService
                 'ID' => (int) $event->ID,
                 'slug' => $event->slug,
                 'name' => $event->name,
+                'kind' => $this->normalizedKind((string) ($event->kind ?? 'exhibition')),
                 'year' => $event->year,
                 'icon' => $event->icon,
                 'active' => (bool) $event->active,
@@ -73,7 +75,7 @@ class ScoutEventService
             ->all();
     }
 
-    public function create(string $name, string $slug, ?int $year, string $icon = 'fa-binoculars'): ScoutEvent
+    public function create(string $name, string $slug, ?int $year, string $icon = 'fa-binoculars', string $kind = 'exhibition'): ScoutEvent
     {
         $name = trim($name);
         $slug = $this->normalizedSlug($slug !== '' ? $slug : $name);
@@ -90,6 +92,7 @@ class ScoutEventService
         return ScoutEvent::query()->create([
             'name' => $name,
             'slug' => $slug,
+            'kind' => $this->normalizedKind($kind),
             'year' => $year,
             'icon' => $icon,
             'active' => true,
@@ -98,7 +101,7 @@ class ScoutEventService
         ]);
     }
 
-    public function update(ScoutEvent $event, string $name, ?int $year, string $icon, bool $active): ScoutEvent
+    public function update(ScoutEvent $event, string $name, ?int $year, string $icon, bool $active, string $kind = 'exhibition'): ScoutEvent
     {
         $name = trim($name);
         if ($name === '') {
@@ -110,6 +113,7 @@ class ScoutEventService
             'year' => $year,
             'icon' => $this->normalizedIcon($icon) ?: $event->icon,
             'active' => $active,
+            'kind' => $this->normalizedKind($kind),
         ]);
         $event->save();
 
@@ -125,6 +129,11 @@ class ScoutEventService
         }
 
         return $slug;
+    }
+
+    public function normalizedKind(string $kind): string
+    {
+        return $kind === 'market_visit' ? 'market_visit' : 'exhibition';
     }
 
     private function normalizedIcon(string $icon): string

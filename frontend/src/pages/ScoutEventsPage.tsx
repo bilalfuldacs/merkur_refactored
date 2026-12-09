@@ -23,6 +23,12 @@ const ICONS = [
   ['fa-globe', 'Globe'],
   ['fa-landmark', 'Landmark'],
   ['fa-chess-rook', 'Rook'],
+  ['fa-location-dot', 'Location'],
+] as const
+
+const KINDS = [
+  ['exhibition', 'Exhibitions'],
+  ['market_visit', 'Market Visits'],
 ] as const
 
 export default function ScoutEventsPage() {
@@ -32,8 +38,8 @@ export default function ScoutEventsPage() {
   const [failed, setFailed] = useState('')
   const [flash, setFlash] = useState('')
   const [saving, setSaving] = useState(false)
-  const [draft, setDraft] = useState({ name: '', slug: '', year: '', icon: 'fa-binoculars' })
-  const [edits, setEdits] = useState<Record<number, { name: string; year: string; icon: string; active: boolean }>>({})
+  const [draft, setDraft] = useState({ name: '', slug: '', year: '', icon: 'fa-binoculars', kind: 'exhibition' })
+  const [edits, setEdits] = useState<Record<number, { name: string; year: string; icon: string; active: boolean; kind: 'exhibition' | 'market_visit' }>>({})
 
   useEffect(() => {
     document.title = `${t('pages.scoutingEvents', 'Scouting events')} | MERKURflow`
@@ -71,6 +77,7 @@ export default function ScoutEventsPage() {
             year: event.year ? String(event.year) : '',
             icon: event.icon || 'fa-binoculars',
             active: event.active,
+            kind: event.kind === 'market_visit' ? 'market_visit' : 'exhibition',
           },
         ]),
       ),
@@ -89,9 +96,10 @@ export default function ScoutEventsPage() {
         slug: draft.slug || undefined,
         year: draft.year === '' ? null : Number(draft.year),
         icon: draft.icon,
+        kind: draft.kind === 'market_visit' ? 'market_visit' : 'exhibition',
       })
       applyEvents(result.events, result.message)
-      setDraft({ name: '', slug: '', year: '', icon: 'fa-binoculars' })
+      setDraft({ name: '', slug: '', year: '', icon: 'fa-binoculars', kind: 'exhibition' })
     } catch (error) {
       setFailed(error instanceof ApiError ? error.message : 'Event could not be created.')
     } finally {
@@ -111,6 +119,7 @@ export default function ScoutEventsPage() {
         year: edit.year === '' ? null : Number(edit.year),
         icon: edit.icon,
         active: edit.active,
+        kind: edit.kind,
       })
       applyEvents(result.events, result.message)
     } catch (error) {
@@ -152,10 +161,17 @@ export default function ScoutEventsPage() {
 
           <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
             <IceSectionHead title="Add event" />
-            <Box sx={{ p: 2.5, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1.5fr 1fr 1.5fr auto' }, gap: 1.5, alignItems: 'end' }}>
+            <Box sx={{ p: 2.5, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1.4fr 0.8fr 1.4fr 1.3fr auto' }, gap: 1.5, alignItems: 'end' }}>
               <AppTextField label="Name" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. ICE 2028" />
               <AppTextField label="Slug" value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} placeholder="e.g. ice2028" />
               <AppTextField label="Year" type="number" value={draft.year} onChange={(event) => setDraft((current) => ({ ...current, year: event.target.value }))} />
+              <AppTextField select label="Menu group" value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.target.value }))}>
+                {KINDS.map(([value, label]) => (
+                  <MenuItem key={value} value={value}>
+                    {label}
+                  </MenuItem>
+                ))}
+              </AppTextField>
               <AppTextField select label="Icon" value={draft.icon} onChange={(event) => setDraft((current) => ({ ...current, icon: event.target.value }))}>
                 {ICONS.map(([value, label]) => (
                   <MenuItem key={value} value={value}>
@@ -168,7 +184,7 @@ export default function ScoutEventsPage() {
               </AppButton>
             </Box>
             <Typography sx={{ color: 'text.secondary', px: 2.5, pb: 2, fontSize: 13 }}>
-              The slug is used in the address, for example ice2028. A new show starts empty: add teams, competitors, and games in Admin.
+              The slug is used in the address, for example ice2028. Menu group decides whether the event sits under Exhibitions or Market Visits. After creating the event, open Admin to mark attendants and add teams.
             </Typography>
           </Paper>
 
@@ -181,13 +197,21 @@ export default function ScoutEventsPage() {
                     <TableCell>Event</TableCell>
                     <TableCell>Slug</TableCell>
                     <TableCell>Year</TableCell>
+                    <TableCell>Group</TableCell>
+                    <TableCell>Icon</TableCell>
                     <TableCell>Menu</TableCell>
                     <TableCell />
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {events.map((event) => {
-                    const edit = edits[event.ID] ?? { name: event.name, year: '', icon: event.icon, active: event.active }
+                    const edit = edits[event.ID] ?? {
+                      name: event.name,
+                      year: '',
+                      icon: event.icon,
+                      active: event.active,
+                      kind: event.kind === 'market_visit' ? 'market_visit' as const : 'exhibition' as const,
+                    }
                     return (
                       <TableRow key={event.ID}>
                         <TableCell sx={{ minWidth: 180 }}>
@@ -209,6 +233,44 @@ export default function ScoutEventsPage() {
                               setEdits((current) => ({ ...current, [event.ID]: { ...edit, year: change.target.value } }))
                             }
                           />
+                        </TableCell>
+                        <TableCell sx={{ width: 160 }}>
+                          <AppTextField
+                            select
+                            size="small"
+                            value={edit.kind}
+                            onChange={(change) =>
+                              setEdits((current) => ({
+                                ...current,
+                                [event.ID]: {
+                                  ...edit,
+                                  kind: change.target.value === 'market_visit' ? 'market_visit' : 'exhibition',
+                                },
+                              }))
+                            }
+                          >
+                            {KINDS.map(([value, label]) => (
+                              <MenuItem key={value} value={value}>
+                                {label}
+                              </MenuItem>
+                            ))}
+                          </AppTextField>
+                        </TableCell>
+                        <TableCell sx={{ width: 150 }}>
+                          <AppTextField
+                            select
+                            size="small"
+                            value={ICONS.some(([value]) => value === edit.icon) ? edit.icon : 'fa-binoculars'}
+                            onChange={(change) =>
+                              setEdits((current) => ({ ...current, [event.ID]: { ...edit, icon: change.target.value } }))
+                            }
+                          >
+                            {ICONS.map(([value, label]) => (
+                              <MenuItem key={value} value={value}>
+                                {label}
+                              </MenuItem>
+                            ))}
+                          </AppTextField>
                         </TableCell>
                         <TableCell sx={{ width: 140 }}>
                           <AppTextField

@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { tableFromBrowsePath } from '@/config/tablePages'
-import { Navigate, createBrowserRouter, useParams } from 'react-router-dom'
+import { Navigate, createBrowserRouter, useLocation, useParams } from 'react-router-dom'
 import { PublicOnlyLayout, ProtectedLayout } from './layouts'
 import { APP_PATHS } from './paths'
 import { RouteError } from './RouteError'
@@ -51,9 +51,14 @@ const Ice2027AdminPage = lazy(() => import('@/pages/Ice2027AdminPage'))
 const Ice2027DashboardPage = lazy(() => import('@/pages/Ice2027DashboardPage'))
 const Ice2027DashboardGamePage = lazy(() => import('@/pages/Ice2027DashboardGamePage'))
 const Ice2027ProgressPage = lazy(() => import('@/pages/Ice2027ProgressPage'))
-const Ice2027MediaPage = lazy(() => import('@/pages/Ice2027MediaPage'))
+const Ice2027WorkPage = lazy(() => import('@/pages/Ice2027WorkPage'))
 const MerkuriosityPage = lazy(() => import('@/pages/MerkuriosityPage'))
 const MerkuriosityWordsAdminPage = lazy(() => import('@/pages/MerkuriosityWordsAdminPage'))
+
+function IceMediaRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '../work', search }} replace />
+}
 
 function TableBrowseRoute() {
   const { table } = useParams()
@@ -161,7 +166,8 @@ export const router = createBrowserRouter(
             { path: 'dashboard', element: <Ice2027DashboardPage /> },
             { path: 'dashboard/game', element: <Ice2027DashboardGamePage /> },
             { path: 'progress', element: <Ice2027ProgressPage /> },
-            { path: 'media', element: <Ice2027MediaPage /> },
+            { path: 'work', element: <Ice2027WorkPage /> },
+            { path: 'media', element: <IceMediaRedirect /> },
           ],
         },
         {

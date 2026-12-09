@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import SearchIcon from '@mui/icons-material/Search'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { getTableRows, getTableView, exportTable } from '@/api'
 import type { Paginated, TableExportFormat, TableRow } from '@/api'
 import { TableBrowseSidebar } from '@/components/tableView/TableBrowseSidebar'
-import { TableRecordDialog, TableRecords } from '@/components/tableView'
+import { LinkedCreateWizard, TableRecordDialog, TableRecords } from '@/components/tableView'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
 import { iconForTable } from '@/components/tables/tableIcons'
 import { AppButton, AppTextField } from '@/components/ui'
+import { linkedCreateChainForTable } from '@/config/linkedCreateChains'
 import { tablePageConfig } from '@/config/tablePages'
 import { catalogTitle, useI18n } from '@/i18n'
 import { APP_PATHS, useAppPath } from '@/routing'
@@ -75,6 +77,9 @@ export function TableBrowsePage({ table }: { table: string }) {
   // True when the "Create New Item" modal popup is open
   const [creating, setCreating] = useState(() => creatingFromSearch())
 
+  // True when the multi-step linked create wizard is open
+  const [linkedCreateOpen, setLinkedCreateOpen] = useState(false)
+
   // Mutation counter: increments by 1 whenever a record is saved/updated to reload the table
   const [listEpoch, setListEpoch] = useState(0)
 
@@ -82,14 +87,21 @@ export function TableBrowsePage({ table }: { table: string }) {
   const [exporting, setExporting] = useState(false)
 
   // Custom hook: manages filter/sort changes in staging (draft) before user clicks Apply (applied)
-  const { draft, applied, patchDraft, apply, resetToDefault, isDefaultDraft } = useTableView(schema)
-console.log('draft', draft)
-console.log('applied', applied)
-console.log('patchDraft', patchDraft)
-console.log('apply', apply)
-console.log('resetToDefault', resetToDefault)
-console.log('isDefaultDraft', isDefaultDraft)
+  const {
+    draft,
+    applied,
+    patchDraft,
+    apply,
+    resetToDefault,
+    useDefaultView,
+    useStoredDraft,
+    viewMode,
+    hasStoredDraft,
+    draftRestored,
+    dismissDraftRestored,
+  } = useTableView(table, schema)
 
+  const linkedChain = linkedCreateChainForTable(table)
   const title = catalogTitle(t, table, schema?.title ?? t('pages.tables', 'Tables'))
   const HeadingIcon = iconForTable(schema?.icon)
 
@@ -108,6 +120,12 @@ console.log('isDefaultDraft', isDefaultDraft)
   // Effect 2: Fetches the table schema (columns, permissions, defaults) when table changes
   useEffect(() => {
     let cancelled = false
+    setSchema(null)
+    setPayload(null)
+    setPage(1)
+    setSearchDraft('')
+    setSearchQuery('')
+    setMissing(false)
 
     void getTableView(config.table)
       .then((result) => {
@@ -185,9 +203,19 @@ console.log('isDefaultDraft', isDefaultDraft)
     }
   }
 
-  // Resets filters and sorting back to table defaults
+  // Resets filters and sorting back to table defaults and clears the saved Draft
   function handleResetToDefault() {
     resetToDefault()
+    setPage(1)
+  }
+
+  function handleSelectDefaultView() {
+    useDefaultView()
+    setPage(1)
+  }
+
+  function handleSelectDraftView() {
+    useStoredDraft()
     setPage(1)
   }
 
@@ -233,6 +261,18 @@ console.log('isDefaultDraft', isDefaultDraft)
 
     setRecordId(null)
     setCreating(true)
+    setLinkedCreateOpen(false)
+    navigate(config.path, { replace: true })
+  }
+
+  function openLinkedCreate() {
+    if (!schema?.canEdit || !linkedChain) {
+      return
+    }
+
+    setRecordId(null)
+    setCreating(false)
+    setLinkedCreateOpen(true)
     navigate(config.path, { replace: true })
   }
 
@@ -309,12 +349,30 @@ console.log('isDefaultDraft', isDefaultDraft)
               gap: 1,
               fontWeight: 800,
               fontSize: { xs: 32, md: 40 },
-              mb: 3,
+              mb: 2,
             }}
           >
             <HeadingIcon sx={{ color: schema?.color ?? '#ffcc00', fontSize: 36 }} />
             {title}
           </Typography>
+
+          {draftRestored ? (
+            <Alert
+              severity="info"
+              sx={{ mb: 2 }}
+              onClose={dismissDraftRestored}
+              action={
+                <AppButton size="small" variant="text" color="inherit" onClick={handleSelectDefaultView}>
+                  {t('common.useDefaultView', 'Use default')}
+                </AppButton>
+              }
+            >
+              {t(
+                'common.draftRestored',
+                'Your saved Draft view for this table was restored.',
+              )}
+            </Alert>
+          ) : null}
 
           <Box
             sx={{
@@ -379,12 +437,16 @@ console.log('isDefaultDraft', isDefaultDraft)
               <TableBrowseSidebar
                 schema={schema}
                 draft={draft}
-                isDefaultDraft={isDefaultDraft}
+                viewMode={viewMode}
+                hasStoredDraft={hasStoredDraft}
                 exporting={exporting}
                 onDraftChange={patchDraft}
                 onApply={handleApply}
                 onResetToDefault={handleResetToDefault}
+                onSelectDefaultView={handleSelectDefaultView}
+                onSelectDraftView={handleSelectDraftView}
                 onNew={openNewRecord}
+                onLinkedCreate={linkedChain ? openLinkedCreate : undefined}
                 onExport={handleExport}
               />
             ) : null}
@@ -404,6 +466,15 @@ console.log('isDefaultDraft', isDefaultDraft)
           onSaved={() => setListEpoch((current) => current + 1)}
           onCreated={openRecord}
           onDeleted={closeRecord}
+          onOpenRelated={handleOpenRelated}
+        />
+      ) : null}
+      {linkedChain ? (
+        <LinkedCreateWizard
+          open={linkedCreateOpen}
+          chain={linkedChain}
+          onClose={() => setLinkedCreateOpen(false)}
+          onFinished={() => setListEpoch((current) => current + 1)}
           onOpenRelated={handleOpenRelated}
         />
       ) : null}

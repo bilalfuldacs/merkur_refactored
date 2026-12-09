@@ -140,7 +140,7 @@ export function TableRecordCommunity({
       open={open}
       onClose={onClose}
       sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
-      PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, bgcolor: 'grey.50', display: 'flex', flexDirection: 'column' } }}
+      slotProps={{ paper: { sx: { width: { xs: '100%', sm: 420 }, bgcolor: 'grey.50', display: 'flex', flexDirection: 'column' } } }}
     >
       <Box
         sx={{

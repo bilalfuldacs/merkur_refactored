@@ -4,7 +4,6 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import MenuIcon from '@mui/icons-material/Menu'
-import SearchIcon from '@mui/icons-material/Search'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Collapse from '@mui/material/Collapse'
@@ -15,6 +14,7 @@ import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
+import ListSubheader from '@mui/material/ListSubheader'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import useMediaQuery from '@mui/material/useMediaQuery'
@@ -22,11 +22,11 @@ import type { AuthUser } from '@/api'
 import { getScoutMenu } from '@/api/scout'
 import type { ScoutMenuEvent } from '@/api/scout'
 import { APP_PATHS, useAppPath } from '@/routing'
-import { useSearch } from '@/search'
 import type { NavChild, NavItem, NavLabelBreakpoint, NavLinkItem } from '@/config/navigation'
 import { getMainNavigation, NAV_BREAKPOINTS } from '@/config/navigation'
 import { useI18n } from '@/i18n'
 import { UserAvatar } from '@/components/user'
+import { HeaderSearchButton } from './HeaderSearchButton'
 import { LanguageSwitcher } from './LanguageSwitcher'
 
 type AppNavProps = {
@@ -38,12 +38,16 @@ function isDivider(item: NavChild): item is Extract<NavChild, { type: 'divider' 
   return item.type === 'divider'
 }
 
+function isHeading(item: NavChild): item is Extract<NavChild, { type: 'heading' }> {
+  return item.type === 'heading'
+}
+
 function navHrefPath(href?: string): string {
   return href ? href.split('?')[0] : ''
 }
 
 function navChildIsActive(child: NavChild, path: string): boolean {
-  if (isDivider(child)) {
+  if (isDivider(child) || isHeading(child)) {
     return false
   }
   const childPath = navHrefPath(child.path)
@@ -81,7 +85,6 @@ function menuIdFor(prefix: string, itemId: string) {
 
 export function AppNav({ user, onLogout }: AppNavProps) {
   const { path, navigate } = useAppPath()
-  const { openFind } = useSearch()
   const { t } = useI18n()
   const isDesktop = useMediaQuery(`(min-width:${NAV_BREAKPOINTS.desktop}px)`, {
     noSsr: true,
@@ -157,23 +160,12 @@ export function AppNav({ user, onLogout }: AppNavProps) {
     [closeMenu, navigate, onLogout],
   )
 
-  const searchButton = (
-    <IconButton
-      aria-label={t('nav.search', 'Search')}
-      color="inherit"
-      size="small"
-      onClick={() => openFind()}
-      sx={{ color: 'common.white' }}
-    >
-      <SearchIcon />
-    </IconButton>
-  )
-
   const avatar = (
-    <Box sx={{ ml: 0.5 }}>
+    <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
       <UserAvatar
         user={user}
         decolorize={Boolean(user?.decolorize_avatars)}
+        showHoverDetails
         onClick={() => navigate(APP_PATHS.profile)}
       />
     </Box>
@@ -181,19 +173,19 @@ export function AppNav({ user, onLogout }: AppNavProps) {
 
   if (!isDesktop) {
     return (
-      <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 'auto' }}>
         <IconButton
           aria-label={t('nav.openMenu', 'Open menu')}
           aria-controls={mobileOpen ? drawerId : undefined}
           aria-expanded={mobileOpen}
           aria-haspopup="dialog"
           onClick={() => setMobileOpen(true)}
-          sx={{ color: 'merkur.yellow', mr: 0.5 }}
+          sx={{ color: 'merkur.yellow' }}
         >
           <MenuIcon />
         </IconButton>
+        <HeaderSearchButton />
         <LanguageSwitcher tone="brand" />
-        {searchButton}
         {avatar}
         <Drawer
           anchor="right"
@@ -285,6 +277,8 @@ export function AppNav({ user, onLogout }: AppNavProps) {
                   color: isActive ? 'secondary.main' : 'merkur.yellow',
                   bgcolor: isActive ? 'rgba(255,255,255,0.92)' : 'transparent',
                   fontWeight: 400,
+                  // Exhibition (and peers): keep regular weight even if theme.button is bold
+                  '& .MuiButton-label, &': { fontWeight: 400 },
                   px: 1,
                   minWidth: 0,
                   whiteSpace: 'nowrap',
@@ -302,9 +296,9 @@ export function AppNav({ user, onLogout }: AppNavProps) {
             )
           })}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, pl: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, pl: 1 }}>
+          <HeaderSearchButton />
           <LanguageSwitcher tone="brand" />
-          {searchButton}
           {avatar}
         </Box>
       </Box>
@@ -327,6 +321,10 @@ export function AppNav({ user, onLogout }: AppNavProps) {
           {openItem.children.map((child, index) =>
             isDivider(child) ? (
               <Divider key={`${openItem.id}-divider-${index}`} />
+            ) : isHeading(child) ? (
+              <ListSubheader key={child.id} sx={{ fontSize: 12, fontWeight: 700, lineHeight: '32px', bgcolor: 'transparent' }}>
+                {child.label}
+              </ListSubheader>
             ) : (
               <DesktopNavChild
                 key={child.id}
@@ -399,6 +397,10 @@ function DesktopNavChild({
         ? item.children?.map((child, index) =>
             isDivider(child) ? (
               <Divider key={`${item.id}-divider-${index}`} />
+            ) : isHeading(child) ? (
+              <ListSubheader key={child.id} sx={{ fontSize: 12, fontWeight: 700, lineHeight: '32px', bgcolor: 'transparent' }}>
+                {child.label}
+              </ListSubheader>
             ) : (
               <MenuItem key={child.id} sx={{ pl: 4 }} onClick={() => onSelect(child)}>
                 {child.icon ? (
@@ -465,6 +467,10 @@ function MobileNavItem({
           {item.children?.map((child, index) =>
             isDivider(child) ? (
               <Divider key={`${item.id}-divider-${index}`} />
+            ) : isHeading(child) ? (
+              <ListSubheader key={child.id} sx={{ fontSize: 12, fontWeight: 700, lineHeight: '32px' }}>
+                {child.label}
+              </ListSubheader>
             ) : (
               <MobileNavChild key={child.id} item={child} depth={1} onSelect={onSelect} />
             ),
@@ -533,6 +539,10 @@ function MobileNavChild({
           {item.children?.map((child, index) =>
             isDivider(child) ? (
               <Divider key={`${item.id}-divider-${index}`} />
+            ) : isHeading(child) ? (
+              <ListSubheader key={child.id} sx={{ fontSize: 12, fontWeight: 700, lineHeight: '32px', pl: 2 + (depth + 1) * 2 }}>
+                {child.label}
+              </ListSubheader>
             ) : (
               <MobileNavChild key={child.id} item={child} depth={depth + 1} onSelect={onSelect} />
             ),

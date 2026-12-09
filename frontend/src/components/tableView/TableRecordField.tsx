@@ -177,9 +177,9 @@ export function TableRecordField({
               component="input"
               type="color"
               id={`field-${column.key}`}
-              value={asText(value)?.startsWith('#') ? asText(value) : '#000000'}
+              value={(asText(value)?.startsWith('#') ? asText(value) : '#000000') ?? '#000000'}
               disabled={readOnly}
-              onChange={(event) => onChange(column.key, event.currentTarget.value)}
+              onChange={(event) => onChange(column.key, (event.target as HTMLInputElement).value)}
               sx={{ width: 40, height: 36, p: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'transparent' }}
             />
             <Typography variant="body2">{asText(value) || '—'}</Typography>
@@ -192,7 +192,7 @@ export function TableRecordField({
               value={asText(value) ?? ''}
               disabled={readOnly}
               placeholder={column.placeholder ?? undefined}
-              inputProps={{ maxLength: column.maxLength ?? undefined }}
+              slotProps={{ htmlInput: { maxLength: column.maxLength ?? undefined } }}
               onChange={(event) => onChange(column.key, event.target.value)}
             />
             {asText(value)?.trim() ? (
@@ -224,9 +224,9 @@ export function TableRecordField({
                 selected.map((option) => ({ id: option.id, name: option.label })),
               )
             }
-            renderTags={(selected, getTagProps) =>
+            renderValue={(selected, getItemProps) =>
               selected.map((option, index) => {
-                const { key, ...tagProps } = getTagProps({ index })
+                const { key, ...tagProps } = getItemProps({ index })
                 return <Chip {...tagProps} key={key} size="small" label={option.label} sx={{ fontWeight: 700 }} />
               })
             }
@@ -288,7 +288,7 @@ export function TableRecordField({
             value={formatTextValue(value)}
             disabled={readOnly}
             placeholder={column.placeholder ?? undefined}
-            inputProps={{ maxLength: column.maxLength ?? undefined }}
+            slotProps={{ htmlInput: { maxLength: column.maxLength ?? undefined } }}
             onChange={(event) => onChange(column.key, event.target.value)}
             sx={column.kind === 'json' ? { '& textarea': { fontFamily: 'monospace', fontSize: 13 } } : undefined}
           />

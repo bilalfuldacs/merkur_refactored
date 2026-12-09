@@ -9,6 +9,7 @@ import SearchIcon from '@mui/icons-material/Search'
 import SwapHorizOutlinedIcon from '@mui/icons-material/SwapHorizOutlined'
 import BusinessCenterOutlinedIcon from '@mui/icons-material/BusinessCenterOutlined'
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
+import AssignmentIndOutlinedIcon from '@mui/icons-material/AssignmentIndOutlined'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -34,6 +35,7 @@ import {
 } from '@/components/peopleMarkets'
 import { ORG_VIEW_LABELS, OrgGroupsView } from '@/components/peopleMarkets/OrgGroupsView'
 import type { OrgView } from '@/components/peopleMarkets/OrgGroupsView'
+import { RolesResponsibilitiesOverview } from '@/components/peopleMarkets/RolesResponsibilitiesOverview'
 import type { SegmentView, SortDirection } from '@/components/peopleMarkets'
 import { marketCountLabel, marketTitle, peopleCountLabel, personLabel } from '@/components/peopleMarkets/format'
 import { UserAvatar } from '@/components/user'
@@ -78,7 +80,7 @@ const pillSx = {
 }
 
 type BrowseMode = 'market' | 'person'
-type PanoramaView = 'directory' | OrgView
+type PanoramaView = 'directory' | 'roles' | OrgView
 
 export default function PeopleMarketsPage() {
   const { t } = useI18n()
@@ -252,6 +254,10 @@ export default function PeopleMarketsPage() {
                     <SwapHorizOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />
                     Markets ↔ People
                   </ToggleButton>
+                  <ToggleButton value="roles" sx={pillSx}>
+                    <AssignmentIndOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />
+                    Roles & Responsibilities
+                  </ToggleButton>
                   <ToggleButton value="product-sales" sx={pillSx}>
                     <BusinessCenterOutlinedIcon sx={{ fontSize: 18, mr: 0.75 }} />
                     {ORG_VIEW_LABELS['product-sales']}
@@ -342,7 +348,19 @@ export default function PeopleMarketsPage() {
                 />
               </Box>
 
-              {view !== 'directory' ? (
+              {view === 'roles' ? (
+                <RolesResponsibilitiesOverview
+                  groups={payload.groups}
+                  marketCounts={marketCounts}
+                  decolorize={decolorize}
+                  onSelectPerson={(personId) => {
+                    setView('directory')
+                    setQuery('')
+                    setSegment('both')
+                    browsePerson(personId)
+                  }}
+                />
+              ) : view !== 'directory' ? (
                 <OrgGroupsView
                   view={view}
                   groups={payload.groups}

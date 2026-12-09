@@ -1,19 +1,32 @@
 import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import { AppFooter } from './AppFooter'
-import { AppHeader } from './AppHeader'
-import type { AppHeaderProps } from './AppHeader'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { PageBackground } from './PageBackground'
 
 export type AuthShellProps = {
   children: ReactNode
-  headerVariant?: AppHeaderProps['variant']
+  /** Hide the global footer (e.g. when branding footer is inlined on the login left column). */
+  hideFooter?: boolean
 }
 
-export function AuthShell({ children, headerVariant = 'light' }: AuthShellProps) {
+export function AuthShell({ children, hideFooter = false }: AuthShellProps) {
   return (
     <PageBackground>
-      <AppHeader variant={headerVariant} />
+      <Box
+        component="header"
+        sx={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          zIndex: 2,
+          pl: 'max(12px, env(safe-area-inset-left, 0px))',
+          pr: 'max(12px, env(safe-area-inset-right, 0px))',
+          pt: 'max(10px, env(safe-area-inset-top, 0px))',
+        }}
+      >
+        <LanguageSwitcher tone="light" />
+      </Box>
       <Box
         component="main"
         sx={{
@@ -25,7 +38,7 @@ export function AuthShell({ children, headerVariant = 'light' }: AuthShellProps)
       >
         {children}
       </Box>
-      <AppFooter />
+      {hideFooter ? null : <AppFooter />}
     </PageBackground>
   )
 }

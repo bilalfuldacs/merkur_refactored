@@ -35,6 +35,7 @@ import type {
   IceQuestionnaireHistory,
   IceQuestionnaireProducts,
   IceQuestionnaireSectioned,
+  IceFieldLocation,
   IceScoutProduct,
   IceStandardProduct,
 } from '@/api/ice2027'
@@ -42,7 +43,8 @@ import {
   deleteIceDraft,
   deleteIcePhoto,
   getIceGameMedia,
-  ICE_DENOMINATIONS,
+  ICE_BONUS_ENHANCEMENTS,
+  ICE_BONUS_HELP,
   ICE_EVAL_CRITERIA,
   ICE_GAME_TYPES,
   ICE_MECHANICS_HELP,
@@ -51,6 +53,7 @@ import {
   saveIceDraft,
   uploadIcePhoto,
 } from '@/api/ice2027'
+import { ICE_DENOM_CURRENCIES, ICE_DENOM_CURRENCY_NAMES } from '@/api/iceDenominations'
 import { compressPhoto } from './compressPhoto'
 import { useAuthFileUrl } from '@/components/docs/format'
 import { AppButton, AppTextField } from '@/components/ui'
@@ -115,15 +118,23 @@ const emptyDraft = (): IceScoutProduct => ({
   progressive_jp: 'no',
   integrated_jp: 'no',
   functionality: [],
+  mechanics_other: '',
+  combined_option: '',
+  bonus_enhancements: [],
+  bonus_enhancements_other: '',
   mechanics_description: '',
+  key_takeaways: '',
   bets: [],
   bet_other: '',
+  denomination_currency: 'USD',
   denominations: [],
   denomination_other: '',
   progressive_reset: '',
   played_at: 'show',
   field_market: '',
+  field_market_id: '',
   field_venue: '',
+  field_venue_id: '',
   rating: {},
   would_play: '',
   eval_note: '',
@@ -140,6 +151,14 @@ function scoreValue(value: string | number | undefined | null): string {
   return score >= 1 && score <= 5 ? String(score) : ''
 }
 
+function denomCurrency(value: string | undefined): string {
+  return value && value in ICE_DENOM_CURRENCIES ? value : 'USD'
+}
+
+function denomSteps(currency: string | undefined): Record<string, string> {
+  return ICE_DENOM_CURRENCIES[denomCurrency(currency)]
+}
+
 /**
  * Bring a saved/draft product into form shape: defaults, all eight score keys,
  * and legacy free-text denomination split into the checkbox list.
@@ -150,26 +169,31 @@ function hydrateProduct(item: IceScoutProduct): IceScoutProduct {
   for (const { key } of ICE_EVAL_CRITERIA) {
     rating[key] = scoreValue(item.rating?.[key])
   }
+  const currency = denomCurrency(item.denomination_currency)
+  const steps = denomSteps(currency)
   let denominations = Array.isArray(item.denominations) ? item.denominations.map(String) : []
   let denominationOther = String(item.denomination_other ?? '')
   if (denominations.length === 0 && !denominationOther && item.denomination) {
     for (const part of String(item.denomination).split(/[,;/]+/).map((value) => value.trim()).filter(Boolean)) {
-      if (part in ICE_DENOMINATIONS) {
+      if (part in steps) {
         denominations.push(part)
       } else {
         denominationOther = denominationOther ? `${denominationOther}, ${part}` : part
       }
     }
   }
-  denominations = denominations.filter((value) => value in ICE_DENOMINATIONS)
+  denominations = denominations.filter((value) => value in steps)
   return {
     ...base,
     rating,
     would_play: ['yes', 'no', 'unsure'].includes(String(item.would_play ?? '')) ? String(item.would_play) : '',
     eval_note: String(item.eval_note ?? ''),
     played_at: item.played_at === 'field' ? 'field' : 'show',
+    denomination_currency: currency,
     denominations,
     denomination_other: denominationOther,
+    combined_option: item.combined_option === 'yes' || item.combined_option === 'no' ? item.combined_option : '',
+    bonus_enhancements: Array.isArray(item.bonus_enhancements) ? item.bonus_enhancements.map(String) : [],
     category: item.category === 'new_product' ? '' : item.category ?? '',
   }
 }
@@ -456,6 +480,17 @@ function StandardFields({
           ))}
         </Box>
         <Box sx={{ my: 1 }}>
+          <Typography sx={{ mb: 0.5, fontSize: 14 }}>Others</Typography>
+          <AppTextField
+            size="small"
+            fullWidth
+            sx={mobileFieldSx}
+            placeholder="A mechanic that is not in the list"
+            value={product.mechanics_other ?? ''}
+            onChange={(event) => onChange({ ...product, mechanics_other: event.target.value })}
+          />
+        </Box>
+        <Box sx={{ my: 1 }}>
           <Typography sx={{ mb: 0.5, fontSize: 14 }}>No. of Pots</Typography>
           <AppTextField
             type="number"
@@ -478,8 +513,103 @@ function StandardFields({
             onChange={(event) => onChange({ ...product, mechanics_description: event.target.value })}
           />
         </Box>
+        <Box sx={{ mb: 1 }}>
+          <Typography sx={{ mb: 0.5, fontSize: 14 }}>Key Takeaways & Market Opportunities</Typography>
+          <AppTextField
+            multiline
+            minRows={3}
+            size="small"
+            fullWidth
+            sx={mobileFieldSx}
+            value={product.key_takeaways ?? ''}
+            onChange={(event) => onChange({ ...product, key_takeaways: event.target.value })}
+          />
+        </Box>
       </FormGroup>
       <Warn text={warns.mechanics} />
+
+      <Box sx={{ mb: 2 }}>
+        <FieldLabel>Combined Option</FieldLabel>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={product.combined_option === 'yes' || product.combined_option === 'no' ? product.combined_option : null}
+          onChange={(_, next: 'yes' | 'no' | null) => onChange({ ...product, combined_option: next ?? '' })}
+          sx={{ '& .MuiToggleButton-root': { minHeight: 42, px: 2.5 } }}
+        >
+          <ToggleButton value="no">No</ToggleButton>
+          <ToggleButton value="yes">Yes</ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
+
+      <FieldLabel required>Bonus Enhancements</FieldLabel>
+      <FormGroup sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, px: 1.5, py: 0.5, mb: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 1 }}>
+          {Object.entries(ICE_BONUS_ENHANCEMENTS).map(([value, label]) => {
+            const selected = product.bonus_enhancements ?? []
+            const help = ICE_BONUS_HELP[value]
+            return (
+              <FormControlLabel
+                key={value}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={selected.includes(value)}
+                    onChange={(event) => {
+                      const next = event.target.checked
+                        ? [...selected.filter((item) => item !== value), value]
+                        : selected.filter((item) => item !== value)
+                      onChange({ ...product, bonus_enhancements: next })
+                    }}
+                  />
+                }
+                label={
+                  <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                    <span>{label}</span>
+                    {help ? (
+                      <Tooltip title={help} enterTouchDelay={0}>
+                        <Box
+                          component="span"
+                          sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: 16,
+                            height: 16,
+                            borderRadius: '50%',
+                            border: '1px solid',
+                            borderColor: 'text.secondary',
+                            color: 'text.secondary',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            lineHeight: 1,
+                            cursor: 'help',
+                          }}
+                          aria-label={help}
+                        >
+                          ?
+                        </Box>
+                      </Tooltip>
+                    ) : null}
+                  </Box>
+                }
+              />
+            )
+          })}
+        </Box>
+        <Box sx={{ my: 1 }}>
+          <Typography sx={{ mb: 0.5, fontSize: 14 }}>Others</Typography>
+          <AppTextField
+            size="small"
+            fullWidth
+            sx={mobileFieldSx}
+            placeholder="A bonus enhancement that is not in the list"
+            value={product.bonus_enhancements_other ?? ''}
+            onChange={(event) => onChange({ ...product, bonus_enhancements_other: event.target.value })}
+          />
+        </Box>
+      </FormGroup>
+      <Warn text={warns.bonus_enhancements} />
 
       <Box sx={{ mb: 2, mt: 2 }}>
         <FieldLabel required>Win-Lines</FieldLabel>
@@ -491,9 +621,27 @@ function StandardFields({
         <Typography sx={{ color: 'text.secondary', fontSize: 12.5, mb: 0.75 }}>
           Required when the game was played live in a casino. Optional at a show, because show values are often not the real market.
         </Typography>
+        <Autocomplete
+          options={Object.keys(ICE_DENOM_CURRENCY_NAMES)}
+          value={denomCurrency(product.denomination_currency)}
+          onChange={(_, code) => {
+            const nextCurrency = denomCurrency(code ?? 'USD')
+            const steps = denomSteps(nextCurrency)
+            const ordered = Object.keys(steps).filter((item) => (product.denominations ?? []).includes(item))
+            const other = String(product.denomination_other ?? '').trim()
+            onChange({
+              ...product,
+              denomination_currency: nextCurrency,
+              denominations: ordered,
+              denomination: [...ordered, ...(other ? [other] : [])].join(', '),
+            })
+          }}
+          getOptionLabel={(code) => `${code} — ${ICE_DENOM_CURRENCY_NAMES[code] ?? code}`}
+          renderInput={(params) => <AppTextField {...params} size="small" sx={{ ...mobileFieldSx, mb: 1 }} placeholder="Search currency…" />}
+        />
         <FormGroup sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, px: 1.5, py: 0.5 }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, minmax(0, 1fr))' }, columnGap: 1 }}>
-            {Object.entries(ICE_DENOMINATIONS).map(([value, label]) => {
+            {Object.entries(denomSteps(product.denomination_currency)).map(([value, label]) => {
               const selected = product.denominations ?? []
               return (
                 <FormControlLabel
@@ -503,8 +651,9 @@ function StandardFields({
                       size="small"
                       checked={selected.includes(value)}
                       onChange={(event) => {
+                        const steps = denomSteps(product.denomination_currency)
                         const next = event.target.checked ? [...selected.filter((item) => item !== value), value] : selected.filter((item) => item !== value)
-                        const ordered = Object.keys(ICE_DENOMINATIONS).filter((item) => next.includes(item))
+                        const ordered = Object.keys(steps).filter((item) => next.includes(item))
                         const other = String(product.denomination_other ?? '').trim()
                         onChange({ ...product, denominations: ordered, denomination: [...ordered, ...(other ? [other] : [])].join(', ') })
                       }}
@@ -683,12 +832,20 @@ function PlayedAtFields({
   product,
   onChange,
   warns,
+  locations = [],
 }: {
   product: IceScoutProduct
   onChange: (next: Partial<IceScoutProduct>) => void
   warns: Record<string, string>
+  locations?: IceFieldLocation[]
 }) {
   const inField = product.played_at === 'field'
+  const market =
+    locations.find((item) => String(item.id) === String(product.field_market_id ?? '')) ??
+    locations.find((item) => item.name === product.field_market) ??
+    null
+  const venues = market?.venues ?? []
+  const venue = venues.find((item) => String(item.id) === String(product.field_venue_id ?? '')) ?? null
   return (
     <Box sx={{ mb: 2 }}>
       <FieldLabel required>Where was this played?</FieldLabel>
@@ -715,26 +872,67 @@ function PlayedAtFields({
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
           <Box>
             <FieldLabel required>Market</FieldLabel>
-            <AppTextField
-              size="small"
-              fullWidth
-              sx={mobileFieldSx}
-              placeholder="Example: Nevada, UK, NSW"
-              value={product.field_market ?? ''}
-              onChange={(event) => onChange({ field_market: event.target.value })}
-            />
+            {locations.length > 0 ? (
+              <Autocomplete
+                options={locations}
+                value={market}
+                onChange={(_, option) =>
+                  onChange({
+                    field_market: option?.name ?? '',
+                    field_market_id: option?.id ?? '',
+                    field_venue: '',
+                    field_venue_id: '',
+                  })
+                }
+                getOptionLabel={(option) => option.name}
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                renderInput={(params) => <AppTextField {...params} size="small" sx={mobileFieldSx} placeholder="Search markets…" />}
+              />
+            ) : (
+              <AppTextField
+                size="small"
+                fullWidth
+                sx={mobileFieldSx}
+                placeholder="Example: Nevada, UK, NSW"
+                value={product.field_market ?? ''}
+                onChange={(event) => onChange({ field_market: event.target.value, field_market_id: '' })}
+              />
+            )}
             <Warn text={warns.field_market} />
           </Box>
           <Box>
             <FieldLabel required>Venue</FieldLabel>
-            <AppTextField
-              size="small"
-              fullWidth
-              sx={mobileFieldSx}
-              placeholder="Example: Aria, Hippodrome"
-              value={product.field_venue ?? ''}
-              onChange={(event) => onChange({ field_venue: event.target.value })}
-            />
+            {locations.length > 0 ? (
+              <Autocomplete
+                freeSolo
+                options={venues}
+                value={venue ?? (product.field_venue ? product.field_venue : null)}
+                onChange={(_, option) => {
+                  if (option && typeof option !== 'string') {
+                    onChange({ field_venue: option.name, field_venue_id: option.id })
+                    return
+                  }
+                  onChange({ field_venue: option ?? '', field_venue_id: '' })
+                }}
+                onInputChange={(_, value, reason) => {
+                  if (reason === 'input') {
+                    onChange({ field_venue: value, field_venue_id: '' })
+                  }
+                }}
+                getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
+                isOptionEqualToValue={(option, value) => (typeof value === 'string' ? option.name === value : option.id === value.id)}
+                renderInput={(params) => <AppTextField {...params} size="small" sx={mobileFieldSx} placeholder="Search venues…" />}
+              />
+            ) : (
+              <AppTextField
+                size="small"
+                fullWidth
+                sx={mobileFieldSx}
+                placeholder="Example: Aria, Hippodrome"
+                value={product.field_venue ?? ''}
+                onChange={(event) => onChange({ field_venue: event.target.value, field_venue_id: '' })}
+              />
+            )}
             <Warn text={warns.field_venue} />
           </Box>
         </Box>
@@ -995,7 +1193,7 @@ function draftIssues(
   }
   if (item.played_at === 'field') {
     if (!String(item.field_market ?? '').trim()) {
-      warn('field_market', 'Enter the market where the game was played.')
+      warn('field_market', 'Select the market where the game was played.')
     }
     if (!String(item.field_venue ?? '').trim()) {
       warn('field_venue', 'Enter the venue where the game was played.')
@@ -1011,8 +1209,11 @@ function draftIssues(
         warn('no_static', 'Enter the number of static jackpots.')
       }
     }
-    if (!(item.functionality ?? []).length) {
-      warn('mechanics', 'Select at least one mechanic. Tap ? beside a name if the term is unfamiliar.')
+    if (!(item.functionality ?? []).length && !String(item.mechanics_other ?? '').trim()) {
+      warn('mechanics', 'Select at least one mechanic, or type it under Others. Tap ? beside a name if the term is unfamiliar.')
+    }
+    if (!(item.bonus_enhancements ?? []).length && !String(item.bonus_enhancements_other ?? '').trim()) {
+      warn('bonus_enhancements', 'Select at least one bonus enhancement, or type it under Others. Tap ? beside a name if the term is unfamiliar.')
     }
     if (!String(item.win_lines ?? '').trim()) {
       warn('win_lines', 'Enter win-lines.')
@@ -1088,10 +1289,13 @@ export function IceQuestionnaireForm({
   history,
   allCompetitors = [],
   themeWorlds = [],
+  fieldLocations = [],
   mechanicsOptions,
   mechanicsHelp,
   openMode = false,
   forceNewProduct = false,
+  resumeDraftKey = '',
+  resumeEdit = '',
   onChange,
   onPersist,
   onDraftsChange,
@@ -1108,10 +1312,15 @@ export function IceQuestionnaireForm({
   history?: IceQuestionnaireHistory[]
   allCompetitors?: IceCompetitor[]
   themeWorlds?: string[]
+  fieldLocations?: IceFieldLocation[]
   mechanicsOptions?: Record<string, string>
   mechanicsHelp?: Record<string, string>
   openMode?: boolean
   forceNewProduct?: boolean
+  /** Open this unfinished draft once, from My questionnaires or Competitors data. */
+  resumeDraftKey?: string
+  /** Open this saved game once. A number is a catalog game id; otherwise a game name. */
+  resumeEdit?: string
   onChange: (next: IceQuestionnaireProducts) => void
   onPersist?: (next: IceQuestionnaireProducts) => Promise<void>
   onDraftsChange?: (next: IceScoutProduct[]) => void
@@ -1135,6 +1344,7 @@ export function IceQuestionnaireForm({
   const [productDraft, setProductDraft] = useState<{ item: IceScoutProduct; index: number } | null>(null)
   const [modalDirty, setModalDirty] = useState(false)
   const modalLockedRef = useRef(false)
+  const resumedTokenRef = useRef('')
   const cameraRef = useRef<HTMLInputElement>(null)
   const libraryRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
@@ -1317,6 +1527,37 @@ export function IceQuestionnaireForm({
     setOpen(true)
   }
 
+  useEffect(() => {
+    const token = resumeDraftKey ? `draft:${resumeDraftKey}` : resumeEdit ? `edit:${resumeEdit}` : ''
+    if (token === '' || resumedTokenRef.current === token) {
+      return
+    }
+    if (resumeDraftKey) {
+      const item = drafts.find((entry) => entry.draft_key === resumeDraftKey)
+      if (!item) {
+        return
+      }
+      resumedTokenRef.current = token
+      openServerDraft(item)
+      return
+    }
+    if (products.length === 0) {
+      return
+    }
+    const wantedId = Number(resumeEdit)
+    const index = products.findIndex((item) => {
+      if (Number.isInteger(wantedId) && wantedId > 0) {
+        return (item.game_ids ?? []).includes(wantedId) || Number(item.game_ID) === wantedId
+      }
+      return (item.game_name ?? '').trim().toLowerCase() === resumeEdit.trim().toLowerCase()
+    })
+    if (index < 0) {
+      return
+    }
+    resumedTokenRef.current = token
+    openEdit(index)
+  }, [resumeDraftKey, resumeEdit, drafts, products])
+
   async function persist(next: IceScoutProduct[]) {
     const previous = products
     onChange(next)
@@ -1334,15 +1575,23 @@ export function IceQuestionnaireForm({
   /** The product as sent to the server (legacy denomination text kept in sync with the checkboxes). */
   function productForSave(item: IceScoutProduct): IceScoutProduct {
     const out: IceScoutProduct = { ...item }
-    const ordered = Object.keys(ICE_DENOMINATIONS).filter((value) => (item.denominations ?? []).includes(value))
+    const steps = denomSteps(item.denomination_currency)
+    const ordered = Object.keys(steps).filter((value) => (item.denominations ?? []).includes(value))
     const other = String(item.denomination_other ?? '').trim()
+    out.denomination_currency = denomCurrency(item.denomination_currency)
     out.denominations = ordered
     out.denomination_other = other
     out.denomination = [...ordered, ...(other ? [other] : [])].join(', ')
     out.bet_other = String(item.bet_other ?? '').trim()
+    out.mechanics_other = String(item.mechanics_other ?? '').trim()
+    out.bonus_enhancements = item.bonus_enhancements ?? []
+    out.bonus_enhancements_other = String(item.bonus_enhancements_other ?? '').trim()
+    out.key_takeaways = String(item.key_takeaways ?? '').trim()
     out.played_at = item.played_at === 'field' ? 'field' : 'show'
     out.field_market = out.played_at === 'field' ? String(item.field_market ?? '').trim() : ''
+    out.field_market_id = out.played_at === 'field' ? item.field_market_id ?? '' : ''
     out.field_venue = out.played_at === 'field' ? String(item.field_venue ?? '').trim() : ''
+    out.field_venue_id = out.played_at === 'field' ? item.field_venue_id ?? '' : ''
     out.eval_note = String(item.eval_note ?? '').trim()
     if (!openMode && !String(out.competitor_name ?? '').trim() && competitorName) {
       out.competitor_name = competitorName
@@ -1912,7 +2161,12 @@ export function IceQuestionnaireForm({
             </Box>
           )}
 
-          <PlayedAtFields product={draft} warns={warns} onChange={(next) => patchDraft((current) => ({ ...current, ...next }))} />
+          <PlayedAtFields
+            product={draft}
+            locations={fieldLocations}
+            warns={warns}
+            onChange={(next) => patchDraft((current) => ({ ...current, ...next }))}
+          />
 
           {isMultigame ? (
             <MultigameFields product={draft} onChange={(next) => patchDraft((current) => ({ ...current, ...next }))} />

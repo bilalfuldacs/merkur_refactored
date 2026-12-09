@@ -18,7 +18,6 @@ import MemoryOutlinedIcon from '@mui/icons-material/MemoryOutlined'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined'
-import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined'
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined'
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined'
@@ -33,7 +32,8 @@ import type { Translate } from '@/i18n/translate'
 import { APP_PATHS, ice2027HubPath } from '@/routing'
 
 export const NAV_BREAKPOINTS = {
-  desktop: 768,
+  /** Full icon+label bar; below this the hamburger drawer is used (phones + compact tablets). */
+  desktop: 992,
   lg: 992,
   xl: 1200,
   xxl: 1400,
@@ -58,7 +58,13 @@ export type NavDivider = {
   type: 'divider'
 }
 
-export type NavChild = NavLinkItem | NavDivider
+export type NavHeading = {
+  type: 'heading'
+  id: string
+  label: string
+}
+
+export type NavChild = NavLinkItem | NavDivider | NavHeading
 
 export type NavItem = {
   id: string
@@ -84,36 +90,63 @@ export function getMainNavigation(
     user?.username ||
     translate('nav.profileFallback', 'Profile')
   const roleName = user?.role?.name ?? translate('nav.noRole', 'No role')
-  const canManageWords = Boolean(user?.role?.['may_create-update_items'])
   const isSuperuser = Boolean(user?.role?.['may_create-update-delete_system-items'])
-  const exhibitionChildren: NavChild[] = scoutEvents.map((event) => ({
-    id: `scout-${event.slug}`,
-    label: event.active
-      ? event.name
-      : translate('nav.inactiveEvent', '{name} (inactive)', { name: event.name }),
-    path: ice2027HubPath(event.slug),
-  }))
+  const visibleScoutEvents = scoutEvents.filter((event) => event.active)
+  const exhibitionEvents = visibleScoutEvents.filter((event) => event.kind !== 'market_visit')
+  const marketVisitEvents = visibleScoutEvents.filter((event) => event.kind === 'market_visit')
+  const competitorChildren: NavChild[] = []
+  if (exhibitionEvents.length > 0) {
+    competitorChildren.push({
+      type: 'heading',
+      id: 'ci-exhibitions',
+      label: translate('nav.exhibitions', 'Exhibitions'),
+    })
+    competitorChildren.push(
+      ...exhibitionEvents.map((event) => ({
+        id: `scout-${event.slug}`,
+        label: event.name,
+        path: ice2027HubPath(event.slug),
+      })),
+    )
+  }
+  if (marketVisitEvents.length > 0) {
+    if (competitorChildren.length > 0) {
+      competitorChildren.push({ type: 'divider' })
+    }
+    competitorChildren.push({
+      type: 'heading',
+      id: 'ci-visits',
+      label: translate('nav.marketVisits', 'Market Visits'),
+    })
+    competitorChildren.push(
+      ...marketVisitEvents.map((event) => ({
+        id: `scout-${event.slug}`,
+        label: event.name,
+        path: ice2027HubPath(event.slug),
+      })),
+    )
+  }
 
   return [
     {
       id: 'people-markets',
       label: translate('nav.peopleMarkets', 'People & Markets'),
       icon: GroupsOutlinedIcon,
-      labelFrom: 'lg',
+      labelFrom: 'xl',
       path: APP_PATHS.peopleMarkets,
     },
     {
       id: 'products',
       label: translate('nav.products', 'Products'),
       icon: Inventory2OutlinedIcon,
-      labelFrom: 'lg',
+      labelFrom: 'xl',
       path: APP_PATHS.products,
     },
     {
       id: 'roadmap',
       label: translate('nav.roadmap', 'Roadmap'),
       icon: MapOutlinedIcon,
-      labelFrom: 'xl',
+      labelFrom: 'xxl',
       path: APP_PATHS.roadmap,
       children: [
         { id: 'roadmap-team', label: translate('nav.roadmapTeam', 'SIH Roadmap'), icon: TimelineOutlinedIcon, path: APP_PATHS.teamRoadmap },
@@ -126,15 +159,15 @@ export function getMainNavigation(
         { id: 'roadmap-analyst', label: translate('nav.roadmapAnalyst', 'Roadmap Analyst (BETA)'), path: APP_PATHS.roadmapAnalyst },
       ],
     },
-    ...(exhibitionChildren.length > 0
+    ...(competitorChildren.length > 0
       ? [
           {
-            id: 'exhibition',
-            label: translate('nav.exhibition', 'Exhibition'),
+            id: 'competitor-intelligence',
+            label: translate('nav.competitorIntelligence', 'Competitor Intelligence'),
             icon: TravelExploreOutlinedIcon,
             labelFrom: 'xl' as const,
-            path: APP_PATHS.ice2027,
-            children: exhibitionChildren,
+            path: ice2027HubPath(visibleScoutEvents[0]?.slug),
+            children: competitorChildren,
           },
         ]
       : []),
@@ -151,9 +184,6 @@ export function getMainNavigation(
         { id: 'reports-latest-changes', label: translate('nav.latestChanges', 'Latest Changes'), icon: SyncOutlinedIcon, path: APP_PATHS.latestChanges },
         { id: 'reports-field-trials', label: translate('nav.fieldTrials', 'Field Trials'), icon: ScienceOutlinedIcon, path: APP_PATHS.fieldTrials },
         { id: 'reports-business-development', label: translate('nav.globalOverview', 'Global Overview'), icon: PublicOutlinedIcon, path: APP_PATHS.businessDevelopment },
-        { type: 'divider' },
-        { id: 'reports-focus-groups', label: translate('nav.focusGroups', 'Focus Groups'), icon: GroupsOutlinedIcon, path: APP_PATHS.focusGroupsReport },
-        { id: 'reports-issues', label: translate('nav.issues', 'Issues'), icon: ReportProblemOutlinedIcon, path: APP_PATHS.issuesReport },
       ],
     },
     {
@@ -164,7 +194,6 @@ export function getMainNavigation(
       children: [
         { id: 'tables-all', label: translate('nav.allTables', 'All Tables'), path: '/tables' },
         { type: 'divider' },
-        { id: 'tables-game-concepts', label: translate('nav.gameConcepts', 'Game Concepts'), icon: LightbulbOutlinedIcon, path: '/tables/game_concepts' },
         { id: 'tables-games', label: translate('nav.games', 'Games'), icon: CasinoOutlinedIcon, path: '/tables/games' },
         { id: 'tables-features', label: translate('nav.features', 'Features'), icon: WorkspacePremiumOutlinedIcon, path: '/tables/features' },
         { id: 'tables-versions', label: translate('nav.versions', 'Versions'), icon: Inventory2OutlinedIcon, path: '/tables/versions' },
@@ -192,7 +221,7 @@ export function getMainNavigation(
       id: 'more',
       label: translate('nav.more', 'More'),
       icon: MoreVertIcon,
-      labelFrom: 'lg',
+      labelFrom: 'xl',
       children: [
         {
           id: 'profile',
@@ -204,13 +233,10 @@ export function getMainNavigation(
         { id: 'logout', label: translate('nav.logout', 'Log out'), icon: LogoutOutlinedIcon, action: 'logout' },
         { type: 'divider' },
         { id: 'feedback', label: translate('nav.feedback', 'Feedback'), icon: LightbulbOutlinedIcon, path: APP_PATHS.feedback },
-        ...(isSuperuser
-          ? [
-              { id: 'admin', label: translate('nav.admin', 'Admin'), icon: AdminPanelSettingsOutlinedIcon, path: APP_PATHS.admin },
-              { id: 'feedback-admin', label: translate('nav.feedbackAdmin', 'Feedback Admin'), icon: AdminPanelSettingsOutlinedIcon, path: APP_PATHS.feedbackAdmin },
-            ]
-          : []),
         { id: 'help', label: translate('nav.help', 'Help & FAQ'), icon: HelpOutlineOutlinedIcon, path: APP_PATHS.help },
+        ...(isSuperuser
+          ? [{ id: 'admin', label: translate('nav.admin', 'Admin'), icon: AdminPanelSettingsOutlinedIcon, path: APP_PATHS.admin }]
+          : []),
         { type: 'divider' },
         {
           id: 'merkuriosity',
@@ -218,9 +244,6 @@ export function getMainNavigation(
           icon: EmojiEventsOutlinedIcon,
           path: APP_PATHS.merkuriosity,
         },
-        ...(canManageWords
-          ? [{ id: 'merkuriosity-words', label: translate('nav.merkuriosityWords', 'MERKURiosity Words'), icon: EmojiEventsOutlinedIcon, path: APP_PATHS.merkuriosityWords }]
-          : []),
       ],
     },
   ]

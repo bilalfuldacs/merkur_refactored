@@ -8,7 +8,9 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AuthController extends Controller
 {
@@ -147,6 +149,67 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Password changed. Please sign in again.',
+        ]);
+    }
+
+    public function uploadAvatar(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'avatar' => ['required', 'file', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp,gif'],
+        ]);
+
+        $user = $request->user();
+        $file = $data['avatar'];
+        $extension = strtolower((string) $file->getClientOriginalExtension()) ?: 'jpg';
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            $extension = 'jpg';
+        }
+
+        $filename = $user->ID.'-'.Str::lower(Str::random(8)).'.'.$extension;
+        $disk = Storage::disk('local');
+        $disk->makeDirectory('avatars');
+
+        if (filled($user->avatar)) {
+            $disk->delete('avatars/'.$user->avatar);
+        }
+
+        $disk->putFileAs('avatars', $file, $filename);
+        $user->avatar = $filename;
+        $user->save();
+
+        return response()->json([
+            'user' => (new UserResource($user->load('role')))->resolve($request),
+        ]);
+    }
+
+    public function avatar(Request $request): BinaryFileResponse|JsonResponse
+    {
+        $user = $request->user();
+        if (! filled($user->avatar)) {
+            return response()->json(['message' => 'No profile picture uploaded.'], 404);
+        }
+
+        $path = Storage::disk('local')->path('avatars/'.$user->avatar);
+        if (! is_file($path)) {
+            return response()->json(['message' => 'No profile picture uploaded.'], 404);
+        }
+
+        return response()->file($path, [
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
+    public function destroyAvatar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (filled($user->avatar)) {
+            Storage::disk('local')->delete('avatars/'.$user->avatar);
+            $user->avatar = null;
+            $user->save();
+        }
+
+        return response()->json([
+            'user' => (new UserResource($user->load('role')))->resolve($request),
         ]);
     }
 

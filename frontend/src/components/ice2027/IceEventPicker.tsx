@@ -12,7 +12,7 @@ import { IceHero, iceCrumbSx } from './IceChrome'
 
 export function IceEventPicker({
   buildPath,
-  kicker = 'Exhibition scouting',
+  kicker = 'Competitor Intelligence',
 }: {
   buildPath: (slug: string) => string
   kicker?: string
@@ -76,42 +76,60 @@ export function IceEventPicker({
 
           {events === null ? (
             <Typography sx={{ color: 'text.secondary' }}>Loading events…</Typography>
-          ) : events.length === 0 ? (
+          ) : events.filter((event) => event.active).length === 0 ? (
             <Alert severity="info">No scouting event is available for your account.</Alert>
           ) : (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 2 }}>
-              {events.map((event) => (
-                <Paper
-                  key={event.ID}
-                  component="button"
-                  type="button"
-                  elevation={0}
-                  onClick={() => navigate(buildPath(event.slug))}
-                  sx={{
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderLeft: '4px solid',
-                    borderLeftColor: 'primary.main',
-                    borderRadius: 2,
-                    p: 2.5,
-                    bgcolor: 'background.paper',
-                    transition: 'border-color 120ms ease, box-shadow 120ms ease',
-                    '&:hover': {
-                      borderColor: 'secondary.main',
-                      boxShadow: '0 8px 24px rgba(0,0,0,.08)',
-                    },
-                  }}
-                >
-                  <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22, mb: 0.5 }}>
-                    {event.name}
-                  </Typography>
-                  {event.year ? (
-                    <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{event.year}</Typography>
-                  ) : null}
-                </Paper>
-              ))}
+            <Box sx={{ display: 'grid', gap: 3 }}>
+              {(
+                [
+                  ['exhibition', t('nav.exhibitions', 'Exhibitions')],
+                  ['market_visit', t('nav.marketVisits', 'Market Visits')],
+                ] as const
+              ).map(([kind, label]) => {
+                const group = events.filter((event) => event.active && (kind === 'market_visit' ? event.kind === 'market_visit' : event.kind !== 'market_visit'))
+                if (group.length === 0) {
+                  return null
+                }
+                return (
+                  <Box key={kind}>
+                    <Typography sx={{ fontWeight: 800, mb: 1.5 }}>{label}</Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 2 }}>
+                      {group.map((event) => (
+                        <Paper
+                          key={event.ID}
+                          component="button"
+                          type="button"
+                          elevation={0}
+                          onClick={() => navigate(buildPath(event.slug))}
+                          sx={{
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            borderLeft: '4px solid',
+                            borderLeftColor: 'primary.main',
+                            borderRadius: 2,
+                            p: 2.5,
+                            bgcolor: 'background.paper',
+                            transition: 'border-color 120ms ease, box-shadow 120ms ease',
+                            '&:hover': {
+                              borderColor: 'secondary.main',
+                              boxShadow: '0 8px 24px rgba(0,0,0,.08)',
+                            },
+                          }}
+                        >
+                          <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22, mb: 0.5 }}>
+                            {event.name}
+                          </Typography>
+                          {event.year ? (
+                            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{event.year}</Typography>
+                          ) : null}
+                        </Paper>
+                      ))}
+                    </Box>
+                  </Box>
+                )
+              })}
             </Box>
           )}
         </Box>

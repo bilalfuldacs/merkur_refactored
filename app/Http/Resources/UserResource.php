@@ -15,6 +15,7 @@ class UserResource extends JsonResource
         return [
             'ID' => $this->ID,
             'initials' => $this->initials,
+            'avatar_url' => filled($this->avatar) ? '/me/avatar?v='.rawurlencode((string) $this->avatar) : null,
             'name_COMBINED' => $this->name_COMBINED,
             'active' => $this->active,
             'lastname' => $this->lastname,

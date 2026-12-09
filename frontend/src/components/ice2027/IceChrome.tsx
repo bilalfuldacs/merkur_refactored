@@ -35,7 +35,7 @@ export const icePillSx = {
   py: 0.75,
   borderRadius: 999,
   textTransform: 'none' as const,
-  fontWeight: 700,
+  fontWeight: 400,
   whiteSpace: 'nowrap' as const,
   flexShrink: 0,
   bgcolor: 'common.white',

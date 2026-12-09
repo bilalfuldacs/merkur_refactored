@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
 import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined'
@@ -42,9 +42,11 @@ import {
   MatrixTable,
   PropertyTable,
   ReportSection,
+  ReportSnippetProvider,
   SharePie,
   emptyLabel,
   execHiddenSx,
+  useReportSnippet,
 } from '@/components/marketReport'
 import { TableRecordAssets } from '@/components/tableView'
 import { UserAvatar } from '@/components/user'
@@ -101,8 +103,13 @@ export default function MarketReportPage() {
   const [payload, setPayload] = useState<MarketReportPayload | null>(null)
   const [failed, setFailed] = useState(false)
   const [execSummary, setExecSummary] = useState(false)
+  const [reloadEpoch, setReloadEpoch] = useState(0)
   const jurisdictionId = useMemo(() => jurisdictionIdFromSearch(search), [search])
   const decolorize = Boolean(user?.decolorize_avatars)
+
+  const reloadReport = useCallback(() => {
+    setReloadEpoch((current) => current + 1)
+  }, [])
 
   useEffect(() => {
     if (jurisdictionId === null) {
@@ -126,7 +133,7 @@ export default function MarketReportPage() {
     return () => {
       cancelled = true
     }
-  }, [jurisdictionId])
+  }, [jurisdictionId, reloadEpoch])
 
   useEffect(() => {
     const title = payload
@@ -178,6 +185,15 @@ export default function MarketReportPage() {
     <PageBackground>
       <AppHeader variant="brand" />
       <Box component="main" sx={{ flex: 1, px: { xs: 2, md: 3, lg: 4 }, py: { xs: 1.5, md: 2 } }}>
+        <ReportSnippetProvider
+          jurisdictionId={jurisdiction.id}
+          marketTable={market?.table ?? null}
+          marketId={marketId}
+          canEdit={payload.can_edit}
+          stakeholders={payload.stakeholders}
+          decolorize={decolorize}
+          onTopicSaved={reloadReport}
+        >
         <Box className={execSummary ? 'exec-summary' : undefined} sx={{ maxWidth: 1280, mx: 'auto', width: '100%' }}>
           <Box component="nav" aria-label={t('common.breadcrumb', 'Breadcrumb')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1, fontSize: 13 }}>
             <Box component="button" type="button" onClick={() => navigate(APP_PATHS.home)} sx={crumbSx}>
@@ -346,40 +362,17 @@ export default function MarketReportPage() {
                     </Box>
                   }
                 />
-                <Box component="ol" sx={{ m: 0, pl: 0, listStyle: 'none', border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'common.white', counterReset: 'toc' }}>
-                  {toc.map((item) => (
-                    <Box
-                      key={item.id}
-                      component="li"
-                      sx={{
-                        borderBottom: '1px solid',
-                        borderColor: 'divider',
-                        counterIncrement: 'toc',
-                        '&:last-child': { borderBottom: 0 },
-                        ...(!item.exec ? execHiddenSx : null),
-                      }}
-                    >
-                      <Box
-                        component="a"
-                        href={`#${item.id}`}
-                        onClick={(event) => {
-                          event.preventDefault()
-                          document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                          navigate(`${marketReportPath(jurisdiction.id)}#${item.id}`, { replace: true })
-                        }}
-                        sx={{
-                          ...tocItemSx,
-                          '&::before': { content: 'counter(toc, upper-roman) ". "', fontWeight: 800 },
-                        }}
-                      >
-                        {item.title}
-                      </Box>
-                    </Box>
-                  ))}
-                </Box>
+                <TopicIndex
+                  toc={toc}
+                  jurisdictionId={jurisdiction.id}
+                />
               </Box>
             ) : null}
           </Box>
+
+          <Typography sx={{ color: 'text.secondary', mb: 2, fontSize: 14 }}>
+            Topics are collapsed into snippets. Open one from the list, assign an owner, and edit that topic directly—no need to scroll the whole report.
+          </Typography>
 
           <Box sx={{ counterReset: 'report' }}>
             {landbased ? (
@@ -388,11 +381,26 @@ export default function MarketReportPage() {
             {online ? (
               <>
                 {online.groups.map((group, index) => (
-                  <ReportSection key={group.title} id={`s${index + 1}`} icon={<TrendingUpOutlinedIcon sx={{ color: '#b2b2b2' }} />} title={group.title} cadence="as needed">
+                  <ReportSection
+                    key={group.title}
+                    id={`s${index + 1}`}
+                    icon={<TrendingUpOutlinedIcon sx={{ color: '#b2b2b2' }} />}
+                    title={group.title}
+                    cadence="as needed"
+                    editableRows={group.rows}
+                  >
                     <PropertyTable rows={group.rows} execOnly={execSummary} />
                   </ReportSection>
                 ))}
-                <ReportSection id={`s${online.groups.length + 1}`} icon={<HubOutlinedIcon sx={{ color: 'merkur.pink' }} />} title="Notes" cadence="as needed" exec={false}>
+                <ReportSection
+                  id={`s${online.groups.length + 1}`}
+                  icon={<HubOutlinedIcon sx={{ color: 'merkur.pink' }} />}
+                  title="Notes"
+                  cadence="as needed"
+                  exec={false}
+                  notesKey="notes"
+                  notesValue={online.notes}
+                >
                   <Typography sx={{ whiteSpace: 'pre-wrap' }}>{emptyLabel(online.notes)}</Typography>
                 </ReportSection>
               </>
@@ -414,9 +422,49 @@ export default function MarketReportPage() {
             </ReportSection>
           </Box>
         </Box>
+        </ReportSnippetProvider>
       </Box>
       <AppFooter />
     </PageBackground>
+  )
+}
+
+function TopicIndex({ toc, jurisdictionId }: { toc: TocItem[]; jurisdictionId: number }) {
+  const snippet = useReportSnippet()
+  const { navigate } = useAppPath()
+
+  return (
+    <Box component="ol" sx={{ m: 0, pl: 0, listStyle: 'none', border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'common.white', counterReset: 'toc' }}>
+      {toc.map((item) => (
+        <Box
+          key={item.id}
+          component="li"
+          sx={{
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            counterIncrement: 'toc',
+            '&:last-child': { borderBottom: 0 },
+            ...(!item.exec ? execHiddenSx : null),
+          }}
+        >
+          <Box
+            component="a"
+            href={`#${item.id}`}
+            onClick={(event) => {
+              event.preventDefault()
+              snippet?.openSnippet(item.id)
+              navigate(`${marketReportPath(jurisdictionId)}#${item.id}`, { replace: true })
+            }}
+            sx={{
+              ...tocItemSx,
+              '&::before': { content: 'counter(toc, upper-roman) ". "', fontWeight: 800 },
+            }}
+          >
+            {item.title}
+          </Box>
+        </Box>
+      ))}
+    </Box>
   )
 }
 
@@ -563,7 +611,13 @@ function LandbasedReport({
         {market.game_types_comment ? <Typography sx={{ whiteSpace: 'pre-wrap' }}>{market.game_types_comment}</Typography> : null}
       </ReportSection>
 
-      <ReportSection id="s7" icon={<FunctionsOutlinedIcon sx={{ color: '#ffcc00' }} />} title="Game Mechanics & Mathematics" cadence="semi-annually">
+      <ReportSection
+        id="s7"
+        icon={<FunctionsOutlinedIcon sx={{ color: '#ffcc00' }} />}
+        title="Game Mechanics & Mathematics"
+        cadence="semi-annually"
+        editableRows={market.mechanics}
+      >
         <PropertyTable rows={market.mechanics} />
       </ReportSection>
 
@@ -571,7 +625,13 @@ function LandbasedReport({
         <MatrixTable matrix={market.top_cabinets} />
       </ReportSection>
 
-      <ReportSection id="s9" icon={<EuroOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Commercial Model" cadence="semi-annually">
+      <ReportSection
+        id="s9"
+        icon={<EuroOutlinedIcon sx={{ color: '#b2b2b2' }} />}
+        title="Commercial Model"
+        cadence="semi-annually"
+        editableRows={market.commercial}
+      >
         <PropertyTable rows={market.commercial} />
       </ReportSection>
 
@@ -580,23 +640,56 @@ function LandbasedReport({
         {market.key_perf_metrics_comment ? <Typography sx={{ whiteSpace: 'pre-wrap' }}>{market.key_perf_metrics_comment}</Typography> : null}
       </ReportSection>
 
-      <ReportSection id="s11" icon={<GroupsOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Player Segmentation" cadence="annually">
+      <ReportSection
+        id="s11"
+        icon={<GroupsOutlinedIcon sx={{ color: '#b2b2b2' }} />}
+        title="Player Segmentation"
+        cadence="annually"
+        editableRows={market.players}
+      >
         <PropertyTable rows={market.players} />
       </ReportSection>
 
-      <ReportSection id="s12" icon={<QueryStatsOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Key Local Insights" cadence="semi-annually">
+      <ReportSection
+        id="s12"
+        icon={<QueryStatsOutlinedIcon sx={{ color: '#b2b2b2' }} />}
+        title="Key Local Insights"
+        cadence="semi-annually"
+        editableRows={market.insights}
+      >
         <PropertyTable rows={market.insights} />
       </ReportSection>
 
-      <ReportSection id="s13" icon={<AccountBalanceOutlinedIcon sx={{ color: 'merkur.pink' }} />} title="Regulatory Landscape" cadence="semi-annually" exec={false}>
+      <ReportSection
+        id="s13"
+        icon={<AccountBalanceOutlinedIcon sx={{ color: 'merkur.pink' }} />}
+        title="Regulatory Landscape"
+        cadence="semi-annually"
+        exec={false}
+        editableRows={market.regulatory}
+      >
         <PropertyTable rows={market.regulatory} />
       </ReportSection>
 
-      <ReportSection id="s14" icon={<StarOutlinedIcon sx={{ color: 'merkur.pink' }} />} title="Strategic Recommendations" cadence="semi-annually">
+      <ReportSection
+        id="s14"
+        icon={<StarOutlinedIcon sx={{ color: 'merkur.pink' }} />}
+        title="Strategic Recommendations"
+        cadence="semi-annually"
+        editableRows={market.recommendations}
+      >
         <PropertyTable rows={market.recommendations} />
       </ReportSection>
 
-      <ReportSection id="s15" icon={<HubOutlinedIcon sx={{ color: 'merkur.pink' }} />} title="Notes" cadence="as needed" exec={false}>
+      <ReportSection
+        id="s15"
+        icon={<HubOutlinedIcon sx={{ color: 'merkur.pink' }} />}
+        title="Notes"
+        cadence="as needed"
+        exec={false}
+        notesKey="notes"
+        notesValue={market.notes}
+      >
         <Typography sx={{ whiteSpace: 'pre-wrap' }}>{emptyLabel(market.notes)}</Typography>
       </ReportSection>
     </>

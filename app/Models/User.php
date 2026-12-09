@@ -14,6 +14,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
     'initials',
+    'avatar',
     'active',
     'lastname',
     'firstname',

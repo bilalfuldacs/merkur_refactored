@@ -12,7 +12,6 @@ import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
 import { ApiError, changeMyPassword } from '@/api'
 import { AppButton, AppTextField } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import type { Translate } from '@/i18n'
 
 export const PASSWORD_PATTERN = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])\S{10,}$/
 
@@ -70,7 +69,7 @@ export function ChangePasswordDialog({
     setError(null)
   }, [open])
 
-  const hint = useMemo(() => hintFor(t, current, next, confirm), [current, next, confirm, t])
+  const hint = useMemo(() => hintFor(current, next, confirm), [current, next, confirm])
   const ready = hint.kind === 'ready'
 
   async function handleSubmit(event: FormEvent) {

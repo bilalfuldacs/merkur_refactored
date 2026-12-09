@@ -179,7 +179,7 @@ export default function AdminAttachmentsTrashPage() {
                       size="small"
                       checked={selected.has(item.path)}
                       onChange={() => toggle(item.path)}
-                      inputProps={{ 'aria-label': `Select ${item.name}` }}
+                      slotProps={{ input: { 'aria-label': `Select ${item.name}` } }}
                     />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 700, fontSize: 14, wordBreak: 'break-all' }}>{item.name}</Typography>

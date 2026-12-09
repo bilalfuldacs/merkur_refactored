@@ -57,13 +57,13 @@ export function OnlineNow() {
       component="section"
       aria-label={t('home.onlineNow', 'Online now')}
       sx={{
-        display: 'flex',
+        display: { xs: 'none', lg: 'flex' },
         justifyContent: 'center',
         flexWrap: 'nowrap',
         overflow: 'hidden',
         maxHeight: '2.4em',
         width: '100%',
-        mb: 2,
+        mb: { lg: 1.5 },
         color: 'text.secondary',
       }}
     >

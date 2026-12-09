@@ -226,7 +226,7 @@ function FilterSelect({
         id={id}
         label={label}
         value={value ?? ''}
-        onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}
+        onChange={(event) => onChange(String(event.target.value) === '' ? null : Number(event.target.value))}
       >
         <MenuItem value="">{emptyLabel}</MenuItem>
         {options.map((option) => (

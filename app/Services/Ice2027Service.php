@@ -244,6 +244,7 @@ class Ice2027Service
             'rating_scale' => self::RATING_SCALE,
             'theme_worlds' => $this->themeWorlds(),
             'video_max_bytes' => self::VIDEO_MAX_BYTES,
+            'lists' => $this->questionnaireLists($user),
             'event' => [
                 'ID' => $this->eventId(),
                 'slug' => $this->event()->slug,
@@ -1050,8 +1051,15 @@ class Ice2027Service
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function saveQuestionnaire(int $userId, int $competitorId, array $payload, bool $open = false): string
+    public function saveQuestionnaire(int $userId, int $competitorId, array $payload, bool $open = false, bool $helping = false): string
     {
+        $ownsCompetitor = $this->competitorForUser($userId, $competitorId) !== null;
+        $canHelp = ! $ownsCompetitor
+            && $this->teamForUser($userId) !== null
+            && ($helping || ($competitorId > 0 && $this->competitorCanBeHelped($competitorId)));
+        if (! $open && $canHelp) {
+            return $this->saveHelpingQuestionnaire($userId, $competitorId, $payload);
+        }
         if ($open || $this->isOpenQuestionnaireUser($userId)) {
             $bucket = $this->ensureOpenQuestionnaireBucket($userId);
             $competitorId = (int) $bucket['ID'];
@@ -1182,15 +1190,28 @@ class Ice2027Service
     /**
      * @return array<string, mixed>
      */
-    public function questionnaireView(User $user, int $competitorId, bool $open = false): array
+    public function questionnaireView(User $user, int $competitorId, bool $open = false, bool $helping = false): array
     {
         $this->syncCatalogFromQuestionnaires((int) $user->ID);
-        if ($open || $this->isOpenQuestionnaireUser((int) $user->ID)) {
+        $helpingTeamId = 0;
+        $ownsCompetitor = $this->competitorForUser((int) $user->ID, $competitorId) !== null;
+        $canHelp = ! $open
+            && ! $ownsCompetitor
+            && $this->teamForUser((int) $user->ID) !== null
+            && ($helping || ($competitorId > 0 && $this->competitorCanBeHelped($competitorId)));
+        if ($canHelp) {
+            $assigned = $this->competitorForHelp((int) $user->ID, $competitorId);
+            $helpingTeamId = (int) ($assigned['team_ID'] ?? 0);
+        } elseif ($open || $this->isOpenQuestionnaireUser((int) $user->ID)) {
             $assigned = $this->ensureOpenQuestionnaireBucket((int) $user->ID);
             $competitorId = (int) $assigned['ID'];
             $open = true;
         } else {
             $assigned = $this->competitorAccessibleToUser((int) $user->ID, $competitorId);
+            if ($assigned === null && $competitorId > 0 && $this->competitorCanBeHelped($competitorId) && $this->teamForUser((int) $user->ID) !== null) {
+                $assigned = $this->competitorForHelp((int) $user->ID, $competitorId);
+                $helpingTeamId = (int) ($assigned['team_ID'] ?? 0);
+            }
             if ($assigned === null) {
                 throw new InvalidArgumentException('That competitor is not assigned to you.');
             }
@@ -1199,8 +1220,18 @@ class Ice2027Service
 
         $team = $this->teamForUser((int) $user->ID);
         $teamId = (int) ($team['ID'] ?? 0);
-        $raw = $this->questionnairePayload((int) $user->ID, $competitorId);
-        $owner = $this->mediaOwnerForUser((int) $user->ID);
+        if ($helpingTeamId > 0) {
+            $shared = ScoutQuestionnaire::query()
+                ->where('event_ID', $this->eventId())
+                ->where('team_ID', $helpingTeamId)
+                ->where('competitor_ID', $competitorId)
+                ->first();
+            $raw = is_array($shared?->payload) ? $shared->payload : [];
+            $owner = (string) $helpingTeamId;
+        } else {
+            $raw = $this->questionnairePayload((int) $user->ID, $competitorId);
+            $owner = $this->mediaOwnerForUser((int) $user->ID);
+        }
         $products = array_map(function (array $product) use ($competitorId, $owner) {
             $product['photos'] = $this->photosFromProduct($product, $competitorId, $owner);
 
@@ -1215,11 +1246,12 @@ class Ice2027Service
         $coverage = $this->questionnaireCoverage(['products' => $products], $open ? [] : $catalogIds);
         $forceNew = $this->isNewProductOnlyQuestionnaire($assigned, $team !== null);
 
-        $row = (! $open && $teamId > 0)
+        $sharedTeamId = $helpingTeamId > 0 ? $helpingTeamId : $teamId;
+        $row = (! $open && $sharedTeamId > 0)
             ? ScoutQuestionnaire::query()
                 ->with('updater')
                 ->where('event_ID', $this->eventId())
-                ->where('team_ID', $teamId)
+                ->where('team_ID', $sharedTeamId)
                 ->where('competitor_ID', $competitorId)
                 ->first()
             : null;
@@ -1283,12 +1315,13 @@ class Ice2027Service
             && $teamId > 0
             && empty($assigned['hidden'])
             && ! $this->isStorageCompetitorName((string) ($assigned['name'] ?? ''));
+        $draftAuthor = $helpingTeamId > 0 ? (int) $user->ID : 0;
         $drafts = $shareDrafts
             ? array_map(function (array $product) use ($competitorId, $owner) {
                 $product['photos'] = $this->photosFromProduct($product, $competitorId, $owner);
 
                 return $product;
-            }, $this->questionnaireDrafts($teamId, $competitorId, (int) $user->ID))
+            }, $this->questionnaireDrafts($teamId, $competitorId, (int) $user->ID, $draftAuthor))
             : [];
 
         // Show only this user's own scores on the products they already rated.
@@ -1305,10 +1338,12 @@ class Ice2027Service
             'mechanics_options' => self::MECHANICS_OPTIONS,
             'mechanics_help' => self::MECHANICS_HELP,
             'theme_worlds' => $this->themeWorlds(),
+            'field_locations' => $this->fieldPlayLocations(),
             'open' => $open,
             'need_competitor_name' => $open,
             'force_new_product' => $forceNew && ! $open,
             'share_drafts' => $shareDrafts,
+            'helping' => $helpingTeamId > 0,
             'team_members' => $memberNames,
             'updated_by' => $row?->updater?->displayName(),
             'updated_at' => optional($row?->updated_at)->format('d M Y H:i'),
@@ -1319,24 +1354,78 @@ class Ice2027Service
     }
 
     /**
+     * Markets and venues for "played in the field". Same source as the original form.
+     *
+     * @return list<array{id:int,name:string,venues:list<array{id:int,name:string}>}>
+     */
+    public function fieldPlayLocations(): array
+    {
+        if (! Schema::hasTable('jurisdictions')) {
+            return [];
+        }
+
+        $markets = [];
+        $rows = DB::table('jurisdictions')->orderBy('name_english')->orderBy('ID')->get(['ID', 'name_english']);
+        foreach ($rows as $row) {
+            $name = trim((string) ($row->name_english ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $markets[(int) $row->ID] = [
+                'id' => (int) $row->ID,
+                'name' => $name,
+                'venues' => [],
+            ];
+        }
+        if ($markets === [] || ! Schema::hasTable('venues')) {
+            return array_values($markets);
+        }
+
+        $venues = DB::table('venues')->orderBy('name')->orderBy('ID')->get(['ID', 'jurisdiction_ID', 'name', 'city']);
+        foreach ($venues as $row) {
+            $marketId = (int) ($row->jurisdiction_ID ?? 0);
+            if (! isset($markets[$marketId])) {
+                continue;
+            }
+            $venueName = trim((string) ($row->name ?? ''));
+            if ($venueName === '') {
+                continue;
+            }
+            $city = trim((string) ($row->city ?? ''));
+            if ($city !== '' && stripos($venueName, $city) === false) {
+                $venueName .= ' — '.$city;
+            }
+            $markets[$marketId]['venues'][] = [
+                'id' => (int) $row->ID,
+                'name' => $venueName,
+            ];
+        }
+
+        return array_values($markets);
+    }
+
+    /**
      * Unsaved team games for this competitor. Each teammate sees their own scores.
      *
      * @return list<array<string, mixed>>
      */
-    public function questionnaireDrafts(int $teamId, int $competitorId, int $userId): array
+    public function questionnaireDrafts(int $teamId, int $competitorId, int $userId, int $onlyAuthorId = 0): array
     {
         if (! Schema::hasTable('scout_questionnaire_drafts')) {
             return [];
         }
 
-        $rows = DB::table('scout_questionnaire_drafts as d')
+        $query = DB::table('scout_questionnaire_drafts as d')
             ->leftJoin('dynamic__users as u', 'u.ID', '=', 'd.updated_by')
             ->where('d.event_ID', $this->eventId())
             ->where('d.team_ID', $teamId)
             ->where('d.competitor_ID', $competitorId)
             ->orderByDesc('d.updated_at')
-            ->orderByDesc('d.ID')
-            ->get([
+            ->orderByDesc('d.ID');
+        if ($onlyAuthorId > 0) {
+            $query->where('d.updated_by', $onlyAuthorId);
+        }
+        $rows = $query->get([
                 'd.draft_key',
                 'd.payload',
                 'd.ratings',
@@ -1390,6 +1479,9 @@ class Ice2027Service
         $teamId = (int) $team['ID'];
         $competitor = $this->competitorAccessibleToUser($userId, $competitorId);
         if ($competitor === null || ! empty($competitor['hidden'])) {
+            $competitor = $this->eventCompetitor($competitorId);
+        }
+        if ($competitor === null || ! empty($competitor['hidden']) || $this->isStorageCompetitorName((string) ($competitor['name'] ?? ''))) {
             throw new InvalidArgumentException('That competitor is not assigned to your team.');
         }
 
@@ -1470,17 +1562,620 @@ class Ice2027Service
         if ($team === null) {
             throw new InvalidArgumentException('You are not a member of that team.');
         }
-        $competitor = $this->competitorAccessibleToUser($userId, $competitorId);
-        if ($competitor === null || ! empty($competitor['hidden'])) {
-            throw new InvalidArgumentException('That competitor is not assigned to your team.');
-        }
-
-        DB::table('scout_questionnaire_drafts')
+        $query = DB::table('scout_questionnaire_drafts')
             ->where('event_ID', $this->eventId())
             ->where('team_ID', (int) $team['ID'])
             ->where('competitor_ID', $competitorId)
-            ->where('draft_key', $draftKey)
-            ->delete();
+            ->where('draft_key', $draftKey);
+        $own = $this->competitorAccessibleToUser($userId, $competitorId);
+        if ($own === null || ! empty($own['hidden'])) {
+            $query->where('updated_by', $userId);
+        }
+        if (! $query->exists()) {
+            throw new InvalidArgumentException('That competitor is not assigned to your team.');
+        }
+        $query->delete();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function questionnaireLists(User $user): array
+    {
+        $userId = (int) $user->ID;
+        $covered = $this->isAttendant($user) ? $this->scoutedCompetitorBoard() : [];
+        $team = $this->teamForUser($userId);
+        if ($team === null) {
+            return [
+                'assigned_drafts' => [],
+                'outside_drafts' => [],
+                'outside_filled' => [],
+                'open_bucket' => [],
+                'covered' => $covered,
+            ];
+        }
+
+        return [
+            'assigned_drafts' => $this->assignedDraftCards($userId),
+            'outside_drafts' => $this->outsideDraftCards($userId),
+            'outside_filled' => $this->outsideFilledCards($userId),
+            'open_bucket' => $this->openBucketCards($userId),
+            'covered' => $covered,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function competitorForHelp(int $userId, int $competitorId): array
+    {
+        if ($this->teamForUser($userId) === null) {
+            throw new InvalidArgumentException('You are not on a scouting team.');
+        }
+        $competitor = $this->eventCompetitor($competitorId);
+        if (
+            $competitor === null
+            || ! empty($competitor['hidden'])
+            || $this->isStorageCompetitorName((string) ($competitor['name'] ?? ''))
+            || (int) ($competitor['team_ID'] ?? 0) < 1
+        ) {
+            throw new InvalidArgumentException('That competitor is not assigned to a team.');
+        }
+        if ($this->competitorForUser($userId, $competitorId) !== null) {
+            throw new InvalidArgumentException('That competitor is already on your list.');
+        }
+
+        return $competitor;
+    }
+
+    private function competitorCanBeHelped(int $competitorId): bool
+    {
+        $competitor = $this->eventCompetitor($competitorId);
+        if ($competitor === null) {
+            return false;
+        }
+
+        return empty($competitor['hidden'])
+            && ! $this->isStorageCompetitorName((string) ($competitor['name'] ?? ''))
+            && (int) ($competitor['team_ID'] ?? 0) > 0;
+    }
+
+    /**
+     * A helper may add games and change games they filled. Games filled by the assigned team stay as they are.
+     *
+     * @param  list<array<string, mixed>>  $previous
+     * @param  list<array<string, mixed>>  $incoming
+     * @return list<array<string, mixed>>
+     */
+    private function mergeHelperProducts(array $previous, array $incoming, int $userId): array
+    {
+        $previousByKey = [];
+        foreach ($previous as $index => $product) {
+            $key = $this->draftIdentity($product);
+            if ($key === '') {
+                $key = 'i:'.$index;
+            }
+            $previousByKey[$key] = $product;
+        }
+        $used = [];
+        $merged = [];
+        foreach ($incoming as $product) {
+            $key = $this->draftIdentity($product);
+            if ($key === '' || isset($used[$key])) {
+                if ($key !== '' && isset($used[$key]) && (int) ($product['filled_by'] ?? 0) === $userId) {
+                    throw new InvalidArgumentException('That game is already on this questionnaire. Pick a different game.');
+                }
+                continue;
+            }
+            if (! isset($previousByKey[$key])) {
+                $product['filled_by'] = $userId;
+                $merged[] = $product;
+                $used[$key] = true;
+                continue;
+            }
+            $used[$key] = true;
+            $owner = (int) ($previousByKey[$key]['filled_by'] ?? 0);
+            if ($owner !== $userId) {
+                if ((int) ($product['filled_by'] ?? 0) === $userId) {
+                    throw new InvalidArgumentException('That game is already on this questionnaire. Pick a different game.');
+                }
+                $merged[] = $previousByKey[$key];
+                continue;
+            }
+            $product['filled_by'] = $userId;
+            $merged[] = $product;
+        }
+        foreach ($previousByKey as $key => $product) {
+            if (isset($used[$key])) {
+                continue;
+            }
+            if ((int) ($product['filled_by'] ?? 0) !== $userId) {
+                $merged[] = $product;
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function saveHelpingQuestionnaire(int $userId, int $competitorId, array $payload): string
+    {
+        $competitor = $this->competitorForHelp($userId, $competitorId);
+        $teamId = (int) $competitor['team_ID'];
+        $incoming = isset($payload['products']) ? $payload : ['products' => $payload];
+        $store = ['products' => $this->questionnaireProducts($incoming)];
+        $rated = $store['products'];
+        $store['products'] = $this->stripPersonalEvaluation($store['products']);
+        $this->assertCabinetProductPayload($store);
+        $this->assertUniqueCatalogGames($store);
+
+        $row = ScoutQuestionnaire::query()->firstOrNew([
+            'event_ID' => $this->eventId(),
+            'team_ID' => $teamId,
+            'competitor_ID' => $competitorId,
+        ]);
+        $previous = $this->questionnaireProducts(is_array($row->payload) ? $row->payload : []);
+        $store['products'] = $this->mergeHelperProducts($previous, $store['products'], $userId);
+
+        if ($row->exists && is_array($row->payload)) {
+            ScoutQuestionnaireHistory::query()->create([
+                'questionnaire_ID' => $row->ID,
+                'user_ID' => $userId,
+                'payload' => $row->payload,
+                'saved_at' => now(),
+            ]);
+        }
+        $row->payload = $store;
+        $row->updated_by = $userId;
+        $row->updated_at = now();
+        $row->save();
+
+        $ownTeam = $this->teamForUser($userId);
+        foreach ($store['products'] as $product) {
+            $draftKey = trim((string) ($product['draft_key'] ?? ''));
+            if ($draftKey !== '' && $ownTeam !== null) {
+                DB::table('scout_questionnaire_drafts')
+                    ->where('event_ID', $this->eventId())
+                    ->where('team_ID', (int) $ownTeam['ID'])
+                    ->where('competitor_ID', $competitorId)
+                    ->where('draft_key', $draftKey)
+                    ->where('updated_by', $userId)
+                    ->delete();
+            }
+        }
+        $this->syncEvaluationFromProducts($userId, $rated, $competitor);
+
+        return 'Questionnaire saved.';
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function eventCompetitor(int $competitorId): ?array
+    {
+        if ($competitorId < 1) {
+            return null;
+        }
+        $row = $this->competitorsQuery()->with('team:ID,name')->find($competitorId);
+
+        return $row === null ? null : $this->competitorArray($row);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function scoutedCompetitorBoard(): array
+    {
+        $folders = [];
+        $byName = [];
+        foreach ($this->competitors() as $competitor) {
+            $id = (int) $competitor['ID'];
+            $folders[$id] = [
+                'ID' => $id,
+                'name' => (string) $competitor['name'],
+                'team_ID' => (int) ($competitor['team_ID'] ?? 0),
+                'games' => [],
+            ];
+            $byName[strtolower(trim((string) $competitor['name']))] = $id;
+        }
+        $catalog = [];
+        $catalogName = [];
+        foreach ($this->games() as $game) {
+            $gameId = (int) $game['ID'];
+            $catalog[$gameId] = $game;
+            $catalogName[(int) $game['competitor_ID']][strtolower(trim((string) $game['name']))] = $gameId;
+        }
+
+        $sources = [];
+        foreach (
+            ScoutQuestionnaire::query()->where('event_ID', $this->eventId())->get(['team_ID', 'competitor_ID', 'payload']) as $row
+        ) {
+            $sources[] = [
+                'owner' => (string) (int) $row->team_ID,
+                'competitor_ID' => (int) $row->competitor_ID,
+                'payload' => is_array($row->payload) ? $row->payload : [],
+            ];
+        }
+        foreach (
+            Ice2027Questionnaire::query()
+                ->whereHas('competitor', fn ($query) => $query->where('event_ID', $this->eventId()))
+                ->get(['user_ID', 'competitor_ID', 'payload']) as $row
+        ) {
+            $sources[] = [
+                'owner' => 'u'.(int) $row->user_ID,
+                'competitor_ID' => (int) $row->competitor_ID,
+                'payload' => is_array($row->payload) ? $row->payload : [],
+            ];
+        }
+
+        foreach ($sources as $source) {
+            foreach ($this->questionnaireProducts($source['payload']) as $product) {
+                $competitorId = (int) $source['competitor_ID'];
+                if (! isset($folders[$competitorId])) {
+                    $typed = strtolower(trim((string) ($product['competitor_name'] ?? $product['competitor'] ?? '')));
+                    $competitorId = $typed !== '' ? (int) ($byName[$typed] ?? 0) : 0;
+                }
+                $gameId = 0;
+                foreach ($this->productGameIds($product) as $id) {
+                    if (isset($catalog[$id])) {
+                        $gameId = $id;
+                        break;
+                    }
+                }
+                $gameName = trim((string) ($product['game_name'] ?? ''));
+                if ($gameId > 0) {
+                    $competitorId = (int) $catalog[$gameId]['competitor_ID'];
+                    $gameName = (string) $catalog[$gameId]['name'];
+                } elseif ($competitorId > 0 && $gameName !== '') {
+                    $match = $catalogName[$competitorId][strtolower($gameName)] ?? 0;
+                    if ($match > 0) {
+                        $gameId = $match;
+                        $gameName = (string) $catalog[$match]['name'];
+                    }
+                }
+                if ($competitorId < 1 || ! isset($folders[$competitorId]) || $gameName === '') {
+                    continue;
+                }
+                $key = $gameId > 0 ? 'g:'.$gameId : 'n:'.strtolower($gameName);
+                if (! isset($folders[$competitorId]['games'][$key])) {
+                    $folders[$competitorId]['games'][$key] = [
+                        'name' => $gameName,
+                        'game_ID' => $gameId,
+                        'filled_by' => [],
+                        'photos' => [],
+                    ];
+                }
+                $filler = (int) ($product['filled_by'] ?? 0);
+                if ($filler > 0) {
+                    $folders[$competitorId]['games'][$key]['filled_by'][$filler] = $filler;
+                }
+                foreach ($this->photosFromProduct($product, $competitorId, (string) $source['owner']) as $photo) {
+                    $folders[$competitorId]['games'][$key]['photos'][(string) $photo['id']] = $photo;
+                }
+            }
+        }
+
+        $out = [];
+        foreach ($folders as $folder) {
+            $games = array_values($folder['games']);
+            usort($games, static fn (array $a, array $b): int => strcasecmp((string) $a['name'], (string) $b['name']));
+            foreach ($games as &$game) {
+                $game['filled_by'] = array_values($game['filled_by']);
+                $game['photos'] = array_values($game['photos']);
+            }
+            unset($game);
+            $folder['games'] = $games;
+            $out[] = $folder;
+        }
+        usort($out, static fn (array $a, array $b): int => strcasecmp((string) $a['name'], (string) $b['name']));
+
+        return $out;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function assignedDraftCards(int $userId): array
+    {
+        $team = $this->teamForUser($userId);
+        if ($team === null || ! Schema::hasTable('scout_questionnaire_drafts')) {
+            return [];
+        }
+        $assigned = [];
+        foreach ($this->competitorsForUser($userId) as $competitor) {
+            $assigned[(int) $competitor['ID']] = (string) $competitor['name'];
+        }
+        if ($assigned === []) {
+            return [];
+        }
+        $rows = DB::table('scout_questionnaire_drafts as d')
+            ->leftJoin('dynamic__users as u', 'u.ID', '=', 'd.updated_by')
+            ->where('d.event_ID', $this->eventId())
+            ->where('d.team_ID', (int) $team['ID'])
+            ->whereIn('d.competitor_ID', array_keys($assigned))
+            ->orderByDesc('d.updated_at')
+            ->get(['d.competitor_ID', 'd.draft_key', 'd.payload', 'd.updated_at', 'd.updated_by', 'u.firstname', 'u.lastname', 'u.username']);
+        $cards = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $competitorId = (int) $row->competitor_ID;
+            $product = json_decode((string) $row->payload, true);
+            if (! is_array($product) || ! isset($assigned[$competitorId])) {
+                continue;
+            }
+            $product['draft_key'] = (string) $row->draft_key;
+            $gameName = $this->draftGameName($product);
+            $identity = $competitorId.':'.$this->draftIdentity($product);
+            if (isset($seen[$identity])) {
+                continue;
+            }
+            $seen[$identity] = true;
+            $authorId = (int) ($row->updated_by ?? 0);
+            $by = trim(implode(' ', array_filter([(string) ($row->firstname ?? ''), (string) ($row->lastname ?? '')])));
+            if (! isset($cards[$competitorId])) {
+                $cards[$competitorId] = [
+                    'ID' => $competitorId,
+                    'storage_ID' => $competitorId,
+                    'name' => $assigned[$competitorId],
+                    'resume' => 'own',
+                    'drafts' => [],
+                ];
+            }
+            $cards[$competitorId]['drafts'][] = [
+                'draft_key' => (string) $row->draft_key,
+                'game_name' => $gameName,
+                'updated_at' => (string) ($row->updated_at ?? ''),
+                'storage_ID' => $competitorId,
+                'by' => $authorId === $userId ? '' : ($by !== '' ? $by : (string) ($row->username ?? '')),
+            ];
+        }
+
+        return array_values($cards);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function outsideDraftCards(int $userId): array
+    {
+        $team = $this->teamForUser($userId);
+        if ($team === null || ! Schema::hasTable('scout_questionnaire_drafts')) {
+            return [];
+        }
+        $assigned = [];
+        foreach ($this->competitorsForUser($userId) as $competitor) {
+            $assigned[(int) $competitor['ID']] = true;
+        }
+        $competitorTeam = [];
+        $competitorName = [];
+        $byName = [];
+        foreach ($this->competitors() as $competitor) {
+            $id = (int) $competitor['ID'];
+            $competitorTeam[$id] = (int) ($competitor['team_ID'] ?? 0);
+            $competitorName[$id] = (string) $competitor['name'];
+            $byName[strtolower(trim((string) $competitor['name']))] = $id;
+        }
+        $rows = DB::table('scout_questionnaire_drafts as d')
+            ->join('ice2027_competitors as c', function ($join) {
+                $join->on('c.ID', '=', 'd.competitor_ID')->on('c.event_ID', '=', 'd.event_ID');
+            })
+            ->where('d.event_ID', $this->eventId())
+            ->where('d.team_ID', (int) $team['ID'])
+            ->where('d.updated_by', $userId)
+            ->orderBy('c.name')
+            ->orderByDesc('d.updated_at')
+            ->get(['d.competitor_ID', 'd.draft_key', 'd.payload', 'd.updated_at', 'c.name as competitor_name', 'c.team_ID', 'c.hidden']);
+        $cards = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $product = json_decode((string) $row->payload, true);
+            if (! is_array($product)) {
+                continue;
+            }
+            $storageId = (int) $row->competitor_ID;
+            $product['draft_key'] = (string) $row->draft_key;
+            $competitorId = $storageId;
+            $name = trim((string) $row->competitor_name);
+            $storedTeam = (int) ($row->team_ID ?? 0);
+            if (! empty($row->hidden) || $this->isStorageCompetitorName($name)) {
+                $typed = trim((string) ($product['competitor_name'] ?? $product['competitor'] ?? ''));
+                $matched = $typed !== '' ? (int) ($byName[strtolower($typed)] ?? 0) : 0;
+                if ($matched > 0) {
+                    $competitorId = $matched;
+                    $name = $competitorName[$matched] ?? $typed;
+                    $storedTeam = $competitorTeam[$matched] ?? 0;
+                } else {
+                    $competitorId = 0;
+                    $name = $typed;
+                    $storedTeam = 0;
+                }
+            }
+            if ($name === '' || $this->isStorageCompetitorName($name) || isset($assigned[$competitorId])) {
+                continue;
+            }
+            $gameName = $this->draftGameName($product);
+            $identity = ($competitorId > 0 ? 'c'.$competitorId : 'n'.strtolower($name)).':'.$this->draftIdentity($product);
+            if (isset($seen[$identity])) {
+                continue;
+            }
+            $seen[$identity] = true;
+            $cardKey = $competitorId > 0 ? 'id:'.$competitorId : 'name:'.strtolower($name);
+            if (! isset($cards[$cardKey])) {
+                $cards[$cardKey] = [
+                    'ID' => $competitorId,
+                    'storage_ID' => $storageId,
+                    'name' => $name,
+                    'resume' => $storedTeam > 0 ? 'help' : 'open',
+                    'drafts' => [],
+                ];
+            }
+            $cards[$cardKey]['drafts'][] = [
+                'draft_key' => (string) $row->draft_key,
+                'game_name' => $gameName,
+                'updated_at' => (string) ($row->updated_at ?? ''),
+                'storage_ID' => $storageId,
+                'by' => '',
+            ];
+        }
+
+        return array_values($cards);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function outsideFilledCards(int $userId): array
+    {
+        $assigned = [];
+        foreach ($this->competitorsForUser($userId) as $competitor) {
+            $assigned[(int) $competitor['ID']] = true;
+        }
+        $catalogNames = [];
+        $catalogCompetitor = [];
+        foreach ($this->games() as $game) {
+            $catalogNames[(int) $game['ID']] = (string) $game['name'];
+            $catalogCompetitor[(int) $game['ID']] = (int) $game['competitor_ID'];
+        }
+        $competitorNames = [];
+        foreach ($this->competitors() as $competitor) {
+            $competitorNames[(int) $competitor['ID']] = (string) $competitor['name'];
+        }
+        $cards = [];
+        foreach (ScoutQuestionnaire::query()->where('event_ID', $this->eventId())->get(['competitor_ID', 'payload']) as $row) {
+            foreach ($this->questionnaireProducts(is_array($row->payload) ? $row->payload : []) as $product) {
+                if ((int) ($product['filled_by'] ?? 0) !== $userId) {
+                    continue;
+                }
+                $gameId = 0;
+                foreach ($this->productGameIds($product) as $id) {
+                    if (isset($catalogNames[$id])) {
+                        $gameId = $id;
+                        break;
+                    }
+                }
+                $competitorId = (int) $row->competitor_ID;
+                $gameName = trim((string) ($product['game_name'] ?? ''));
+                if ($gameId > 0) {
+                    $competitorId = $catalogCompetitor[$gameId] ?? $competitorId;
+                    $gameName = $catalogNames[$gameId];
+                }
+                if ($competitorId < 1 || isset($assigned[$competitorId]) || ! isset($competitorNames[$competitorId]) || $gameName === '') {
+                    continue;
+                }
+                $key = $competitorId.':'.($gameId > 0 ? 'g'.$gameId : 'n'.strtolower($gameName));
+                $cards[$key] = [
+                    'ID' => $competitorId,
+                    'name' => $competitorNames[$competitorId],
+                    'game_name' => $gameName,
+                    'game_ID' => $gameId,
+                ];
+            }
+        }
+        $cards = array_values($cards);
+        usort($cards, static function (array $a, array $b): int {
+            $byName = strcasecmp((string) $a['name'], (string) $b['name']);
+
+            return $byName !== 0 ? $byName : strcasecmp((string) $a['game_name'], (string) $b['game_name']);
+        });
+
+        return $cards;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function openBucketCards(int $userId): array
+    {
+        $bucket = $this->openQuestionnaireBucket($userId);
+        if ($bucket === null) {
+            return [];
+        }
+        $products = $this->questionnaireProducts($this->personalQuestionnairePayload($userId, (int) $bucket['ID']));
+        $catalogNames = [];
+        $catalogCompetitor = [];
+        foreach ($this->games() as $game) {
+            $catalogNames[(int) $game['ID']] = (string) $game['name'];
+            $catalogCompetitor[(int) $game['ID']] = (int) $game['competitor_ID'];
+        }
+        $competitorNames = [];
+        foreach ($this->competitors() as $competitor) {
+            $competitorNames[(int) $competitor['ID']] = (string) $competitor['name'];
+        }
+        $cards = [];
+        foreach ($products as $product) {
+            $gameId = 0;
+            foreach ($this->productGameIds($product) as $id) {
+                if (isset($catalogNames[$id])) {
+                    $gameId = $id;
+                    break;
+                }
+            }
+            $gameName = trim((string) ($product['game_name'] ?? ''));
+            $competitorId = (int) ($product['competitor_ID'] ?? 0);
+            $competitorName = trim((string) ($product['competitor_name'] ?? $product['competitor'] ?? ''));
+            if ($gameId > 0) {
+                $gameName = $catalogNames[$gameId];
+                $competitorId = $catalogCompetitor[$gameId] ?? $competitorId;
+            }
+            if ($competitorId > 0 && isset($competitorNames[$competitorId])) {
+                $competitorName = $competitorNames[$competitorId];
+            }
+            if ($competitorName === '' || $this->isStorageCompetitorName($competitorName) || $gameName === '') {
+                continue;
+            }
+            $edit = $gameId > 0 ? (string) $gameId : $gameName;
+            $cards[strtolower($competitorName).':'.strtolower($edit)] = [
+                'name' => $competitorName,
+                'game_name' => $gameName,
+                'edit' => $edit,
+            ];
+        }
+        $cards = array_values($cards);
+        usort($cards, static function (array $a, array $b): int {
+            $byName = strcasecmp((string) $a['name'], (string) $b['name']);
+
+            return $byName !== 0 ? $byName : strcasecmp((string) $a['game_name'], (string) $b['game_name']);
+        });
+
+        return $cards;
+    }
+
+    /**
+     * @param  array<string, mixed>  $product
+     */
+    private function draftGameName(array $product): string
+    {
+        $gameName = trim((string) ($product['game_name'] ?? ''));
+        if ($gameName !== '') {
+            return $gameName;
+        }
+        $gameId = (int) (($product['game_ids'][0] ?? 0) ?: ($product['game_ID'] ?? 0));
+        foreach ($this->games() as $game) {
+            if ((int) $game['ID'] === $gameId) {
+                return (string) $game['name'];
+            }
+        }
+
+        return 'Unfinished game';
+    }
+
+    /**
+     * @param  array<string, mixed>  $product
+     */
+    private function draftIdentity(array $product): string
+    {
+        $ids = $this->productGameIds($product);
+        if ($ids !== []) {
+            return 'g:'.$ids[0];
+        }
+        $name = strtolower(trim((string) ($product['game_name'] ?? '')));
+        if ($name !== '') {
+            return 'n:'.$name;
+        }
+
+        return trim((string) ($product['draft_key'] ?? ''));
     }
 
     /**
@@ -1523,6 +2218,262 @@ class Ice2027Service
             'games' => $index['games'],
             'by_competitor' => $byCompetitor,
         ];
+    }
+
+    /**
+     * Competitors and games for the event, with questionnaire, evaluation, and pictures.
+     * The same competitor or game is listed once. Team names are left out.
+     *
+     * @return array{open:int,done:int,competitors:list<array{competitor:string,open:int,done:int,games:list<array{name:string,questionnaire:string,evaluation:string,is_new:bool,photos:list<array{id:string,name:string,url:string,kind:string}>}>}>}
+     */
+    public function workBoard(): array
+    {
+        $board = [];
+        $idIndex = [];
+        $storage = ['new product', '__open__'];
+        $keyOf = static function (string $value): string {
+            return mb_strtolower(trim($value));
+        };
+        $usable = static function (string $name) use ($keyOf, $storage): bool {
+            $key = $keyOf($name);
+
+            return $key !== '' && ! in_array($key, $storage, true);
+        };
+        $ensure = static function (string $competitor, string $game, bool $isNew) use (&$board, $keyOf, $usable): array {
+            if (! $usable($competitor) || trim($game) === '') {
+                return ['', ''];
+            }
+            $competitorKey = $keyOf($competitor);
+            $gameKey = $keyOf($game);
+            if (! isset($board[$competitorKey])) {
+                $board[$competitorKey] = ['name' => trim($competitor), 'games' => []];
+            }
+            if (! isset($board[$competitorKey]['games'][$gameKey])) {
+                $board[$competitorKey]['games'][$gameKey] = [
+                    'name' => trim($game),
+                    'questionnaire' => false,
+                    'evaluation' => false,
+                    'is_new' => $isNew,
+                    'ids' => [],
+                ];
+            } elseif (! $isNew) {
+                $board[$competitorKey]['games'][$gameKey]['is_new'] = false;
+            }
+
+            return [$competitorKey, $gameKey];
+        };
+        $mark = static function (string $competitorKey, string $gameKey, bool $questionnaire, bool $evaluation) use (&$board): void {
+            if ($competitorKey === '' || $gameKey === '' || ! isset($board[$competitorKey]['games'][$gameKey])) {
+                return;
+            }
+            if ($questionnaire) {
+                $board[$competitorKey]['games'][$gameKey]['questionnaire'] = true;
+            }
+            if ($evaluation) {
+                $board[$competitorKey]['games'][$gameKey]['evaluation'] = true;
+            }
+        };
+
+        $competitorNameById = [];
+        foreach ($this->competitors() as $row) {
+            if (! empty($row['hidden']) || ! $usable((string) ($row['name'] ?? ''))) {
+                continue;
+            }
+            $name = (string) $row['name'];
+            $competitorNameById[(int) $row['ID']] = $name;
+            $competitorKey = $keyOf($name);
+            if (! isset($board[$competitorKey])) {
+                $board[$competitorKey] = ['name' => trim($name), 'games' => []];
+            }
+        }
+        foreach ($this->games() as $game) {
+            $competitor = (string) ($game['competitor_name'] ?? '');
+            [$competitorKey, $gameKey] = $ensure($competitor, (string) $game['name'], false);
+            if ($competitorKey !== '') {
+                $gameId = (int) $game['ID'];
+                $idIndex[$gameId] = [$competitorKey, $gameKey];
+                $board[$competitorKey]['games'][$gameKey]['ids'][$gameId] = $gameId;
+            }
+        }
+
+        $applyProducts = function (array $payload, string $fallbackCompetitor) use (&$board, $ensure, $mark, $idIndex, $keyOf, $usable): void {
+            foreach ($this->questionnaireProducts($payload) as $product) {
+                if (! is_array($product)) {
+                    continue;
+                }
+                $typed = trim((string) ($product['competitor_name'] ?? ''));
+                $competitor = $usable($typed) ? $typed : $fallbackCompetitor;
+                $ids = $this->productGameIds($product);
+                $rated = $this->productEvaluationComplete($product);
+                $matched = false;
+                foreach ($ids as $id) {
+                    if (! isset($idIndex[$id])) {
+                        continue;
+                    }
+                    $mark($idIndex[$id][0], $idIndex[$id][1], true, $rated);
+                    $matched = true;
+                }
+                if ($matched) {
+                    continue;
+                }
+                $name = trim((string) ($product['game_name'] ?? ''));
+                if ($name === '') {
+                    $name = $this->dashboardGameLabel('', (string) ($product['category'] ?? ''));
+                }
+                $gameKey = $keyOf($name);
+                $competitorKey = $keyOf($competitor);
+                if (isset($board[$competitorKey]['games'][$gameKey])) {
+                    $mark($competitorKey, $gameKey, true, $rated);
+
+                    continue;
+                }
+                [$competitorKey, $gameKey] = $ensure($competitor, $name, true);
+                $mark($competitorKey, $gameKey, true, $rated);
+            }
+        };
+
+        foreach (
+            ScoutQuestionnaire::query()
+                ->where('event_ID', $this->eventId())
+                ->get(['competitor_ID', 'payload']) as $row
+        ) {
+            $decoded = is_array($row->payload) ? $row->payload : [];
+            $fallback = $competitorNameById[(int) $row->competitor_ID] ?? '';
+            $applyProducts($decoded, $usable($fallback) ? $fallback : '');
+        }
+        foreach (
+            Ice2027Questionnaire::query()
+                ->whereHas('competitor', fn ($query) => $query->where('event_ID', $this->eventId()))
+                ->with('competitor:ID,name')
+                ->get(['competitor_ID', 'payload']) as $row
+        ) {
+            $decoded = is_array($row->payload) ? $row->payload : [];
+            $fallback = (string) ($row->competitor?->name ?? '');
+            $applyProducts($decoded, $usable($fallback) ? $fallback : '');
+        }
+
+        foreach (
+            Ice2027Evaluation::query()
+                ->where('event_ID', $this->eventId())
+                ->get(['payload']) as $row
+        ) {
+            $decoded = is_array($row->payload) ? $row->payload : [];
+            foreach (($decoded['top5'] ?? []) as $evalRow) {
+                if (! is_array($evalRow) || $this->evaluationRowState($evalRow)['missing'] !== []) {
+                    continue;
+                }
+                $gameId = (int) ($evalRow['game_ID'] ?? 0);
+                if ($gameId < 1 && isset($evalRow['game_ids'][0])) {
+                    $gameId = (int) $evalRow['game_ids'][0];
+                }
+                if ($gameId > 0 && isset($idIndex[$gameId])) {
+                    $mark($idIndex[$gameId][0], $idIndex[$gameId][1], false, true);
+
+                    continue;
+                }
+                $competitorId = (int) ($evalRow['competitor_ID'] ?? 0);
+                $competitor = trim((string) ($evalRow['competitor'] ?? $evalRow['competitor_name'] ?? ''));
+                if (! $usable($competitor) && isset($competitorNameById[$competitorId])) {
+                    $competitor = $competitorNameById[$competitorId];
+                }
+                $gameName = trim((string) ($evalRow['game_name'] ?? ''));
+                if ($gameName === '') {
+                    continue;
+                }
+                $competitorKey = $keyOf($competitor);
+                $gameKey = $keyOf($gameName);
+                if (! isset($board[$competitorKey]['games'][$gameKey])) {
+                    [$competitorKey, $gameKey] = $ensure($competitor, $gameName, true);
+                }
+                $mark($competitorKey, $gameKey, false, true);
+            }
+        }
+
+        $photosByName = [];
+        $photosByGameId = [];
+        foreach ($this->questionnairePhotoIndex()['games'] as $info) {
+            $clean = [];
+            foreach ($info['photos'] ?? [] as $photo) {
+                if (! is_array($photo) || empty($photo['url']) || empty($photo['id'])) {
+                    continue;
+                }
+                $clean[(string) $photo['id']] = [
+                    'id' => (string) $photo['id'],
+                    'url' => (string) $photo['url'],
+                    'name' => (string) ($photo['name'] ?? 'Picture'),
+                    'kind' => (string) ($photo['kind'] ?? ''),
+                ];
+            }
+            if ($clean === []) {
+                continue;
+            }
+            $gameId = (int) ($info['game_ID'] ?? 0);
+            if ($gameId > 0) {
+                $photosByGameId[$gameId] = ($photosByGameId[$gameId] ?? []) + $clean;
+            }
+            $competitorKey = $keyOf((string) ($info['competitor'] ?? ''));
+            $gameKey = $keyOf((string) ($info['game'] ?? ''));
+            if ($competitorKey !== '' && $gameKey !== '') {
+                $photosByName[$competitorKey."\n".$gameKey] = ($photosByName[$competitorKey."\n".$gameKey] ?? []) + $clean;
+            }
+        }
+
+        $competitors = [];
+        $open = 0;
+        $done = 0;
+        foreach ($board as $bucket) {
+            $games = [];
+            $compOpen = 0;
+            $compDone = 0;
+            foreach ($bucket['games'] as $game) {
+                $questionnaire = ! empty($game['questionnaire']) ? 'done' : 'open';
+                $evaluation = ! empty($game['evaluation']) ? 'done' : 'open';
+                $finished = $questionnaire === 'done' && $evaluation === 'done';
+                if ($finished) {
+                    $compDone++;
+                    $done++;
+                } else {
+                    $compOpen++;
+                    $open++;
+                }
+                $photoKey = $keyOf((string) $bucket['name'])."\n".$keyOf((string) $game['name']);
+                $photos = $photosByName[$photoKey] ?? [];
+                foreach ($game['ids'] ?? [] as $gameId) {
+                    $photos += $photosByGameId[(int) $gameId] ?? [];
+                }
+                $games[] = [
+                    'name' => (string) $game['name'],
+                    'questionnaire' => $questionnaire,
+                    'evaluation' => $evaluation,
+                    'is_new' => ! empty($game['is_new']),
+                    'photos' => array_values($photos),
+                    'rank' => $finished ? 1 : 0,
+                ];
+            }
+            usort($games, static function (array $a, array $b): int {
+                return [$a['rank'], $a['name']] <=> [$b['rank'], $b['name']];
+            });
+            foreach ($games as &$gameRow) {
+                unset($gameRow['rank']);
+            }
+            unset($gameRow);
+            $competitors[] = [
+                'competitor' => (string) $bucket['name'],
+                'open' => $compOpen,
+                'done' => $compDone,
+                'rank' => $compOpen > 0 || $games === [] ? 0 : 1,
+                'games' => $games,
+            ];
+        }
+        usort($competitors, static function (array $a, array $b): int {
+            return [$a['rank'], $a['competitor']] <=> [$b['rank'], $b['competitor']];
+        });
+        foreach ($competitors as &$competitorRow) {
+            unset($competitorRow['rank']);
+        }
+        unset($competitorRow);
+
+        return ['open' => $open, 'done' => $done, 'competitors' => $competitors];
     }
 
     /**

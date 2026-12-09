@@ -143,8 +143,10 @@ export function FindModal({
                 <ListItemText
                   primary={t(item.labelKey, item.label)}
                   secondary={item.key}
-                  primaryTypographyProps={{ fontWeight: 700 }}
-                  secondaryTypographyProps={{ fontWeight: 800, color: 'secondary.main' }}
+                  slotProps={{
+                    primary: { sx: { fontWeight: 700 } },
+                    secondary: { sx: { fontWeight: 800, color: 'secondary.main' } },
+                  }}
                 />
               </ListItemButton>
             ))}
@@ -171,7 +173,7 @@ export function FindModal({
                         <ListItemText
                           primary={item.title}
                           secondary={item.subtitle}
-                          primaryTypographyProps={{ fontWeight: 700 }}
+                          slotProps={{ primary: { sx: { fontWeight: 700 } } }}
                         />
                       </ListItemButton>
                     )

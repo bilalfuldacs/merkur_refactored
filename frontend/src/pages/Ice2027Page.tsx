@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined'
+import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined'
+import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined'
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { ApiError } from '@/api'
-import type { IceBootstrap, IceCompetitor, IceGame, IceQuestionnaireHistory, IceScoutProduct } from '@/api/ice2027'
-import { IceEventPicker, IceHero, IceOfflineBar, IceTabs, iceCrumbSx } from '@/components/ice2027'
+import { ApiError, getStoredUser } from '@/api'
+import type { AuthUser } from '@/api'
+import { deleteIceDraft, getIceQuestionnaire, saveIceQuestionnaire } from '@/api/ice2027'
+import type { IceBootstrap, IceCompetitor, IceCoveredFolder, IceCoveredGame, IceDraftCard, IceDraftShortcut, IceFieldLocation, IceGame, IceQuestionnaireHistory, IceScoutProduct } from '@/api/ice2027'
+import { IceEventPicker, IceHero, IceOfflineBar, IcePhotosButton, IceTabs, iceCrumbSx } from '@/components/ice2027'
 import { IceQuestionnaireForm, emptyProducts } from '@/components/ice2027/IceQuestionnaireForm'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
 import { useI18n } from '@/i18n'
@@ -24,6 +30,18 @@ function openFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('open') === '1'
 }
 
+function fillFromSearch(search: string): boolean {
+  return new URLSearchParams(search).get('fill') === '1'
+}
+
+function queryValue(search: string, key: string): string {
+  return new URLSearchParams(search).get(key) ?? ''
+}
+
+function listTabFromSearch(search: string): 'mine' | 'covered' {
+  return new URLSearchParams(search).get('tab') === 'covered' ? 'covered' : 'mine'
+}
+
 function gameLabel(count: number): string {
   return count === 1 ? '1 game' : `${count} games`
 }
@@ -33,11 +51,205 @@ function statusChip(kind: 'done' | 'started' | 'todo', label: string) {
   return <Chip size="small" label={label} color={color} sx={{ fontWeight: 700 }} />
 }
 
+type CoveredFolder = IceCoveredFolder & {
+  folderDrafts: Array<IceDraftShortcut & { resume: IceDraftCard['resume']; competitorId: number }>
+}
+
+function buildCoveredFolders(folders: IceCoveredFolder[], draftCards: IceDraftCard[]): CoveredFolder[] {
+  const next: CoveredFolder[] = folders.map((folder) => ({ ...folder, folderDrafts: [] }))
+  const byId = new Map(next.map((folder) => [folder.ID, folder]))
+  const byName = new Map(next.map((folder) => [folder.name.trim().toLowerCase(), folder]))
+  const seen = new Set<string>()
+  let loose = 0
+  for (const card of draftCards) {
+    let id = card.ID
+    if (id < 1) {
+      id = byName.get(card.name.trim().toLowerCase())?.ID ?? 0
+    }
+    let folder = id > 0 ? byId.get(id) : undefined
+    if (!folder) {
+      loose -= 1
+      folder = { ID: loose, name: card.name || 'Competitor', team_ID: 0, games: [], folderDrafts: [] }
+      next.push(folder)
+      byId.set(folder.ID, folder)
+    }
+    for (const draft of card.drafts) {
+      const gameName = draft.game_name.trim() || 'Unfinished game'
+      const seenKey = `${folder.ID}:${gameName.toLowerCase()}`
+      if (seen.has(seenKey)) {
+        continue
+      }
+      seen.add(seenKey)
+      folder.folderDrafts.push({
+        ...draft,
+        game_name: gameName,
+        resume: card.resume,
+        competitorId: folder.ID > 0 ? folder.ID : card.ID,
+      })
+    }
+  }
+  return next
+}
+
+function CoveredBoard({
+  folders,
+  draftCards,
+  teamId,
+  userId,
+  eventSlug,
+  onOpen,
+}: {
+  folders: IceCoveredFolder[]
+  draftCards: IceDraftCard[]
+  teamId: number
+  userId: number
+  eventSlug: string
+  onOpen: (path: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [closed, setClosed] = useState<Record<number, boolean>>({})
+  const built = useMemo(() => buildCoveredFolders(folders, draftCards), [folders, draftCards])
+  const needle = query.trim().toLowerCase()
+  const visible = built.filter((folder) => {
+    if (needle === '') {
+      return true
+    }
+    const hay = [folder.name, ...folder.games.map((game) => game.name), ...folder.folderDrafts.map((draft) => draft.game_name)]
+      .join(' ')
+      .toLowerCase()
+    return hay.includes(needle)
+  })
+  const scoutedCount = built.reduce((sum, folder) => sum + folder.games.length, 0)
+
+  function addProduct(folder: CoveredFolder) {
+    if (folder.ID < 1) {
+      onOpen(ice2027OpenQuestionnairePath(eventSlug))
+      return
+    }
+    onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { fill: true }))
+  }
+
+  function continueDraft(draft: CoveredFolder['folderDrafts'][number]) {
+    if (draft.resume === 'own' && draft.competitorId > 0) {
+      onOpen(ice2027QuestionnairePath(draft.competitorId, eventSlug, { draft: draft.draft_key }))
+      return
+    }
+    if (draft.resume === 'help' && draft.competitorId > 0) {
+      onOpen(ice2027QuestionnairePath(draft.competitorId, eventSlug, { fill: true, draft: draft.draft_key }))
+      return
+    }
+    onOpen(ice2027OpenQuestionnairePath(eventSlug, { draft: draft.draft_key }))
+  }
+
+  function editGame(folder: CoveredFolder, game: IceCoveredGame) {
+    const edit = game.game_ID > 0 ? String(game.game_ID) : game.name
+    const owns = teamId > 0 && folder.team_ID === teamId
+    onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { edit, fill: !owns }))
+  }
+
+  return (
+    <Box>
+      <TextField
+        fullWidth
+        size="small"
+        type="search"
+        label="Search"
+        placeholder="Competitor or game"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        sx={{ mb: 1 }}
+      />
+      <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>
+        {scoutedCount} scouted {scoutedCount === 1 ? 'game' : 'games'} across {built.length} {built.length === 1 ? 'competitor' : 'competitors'}.
+      </Typography>
+      {visible.length === 0 ? (
+        <Typography sx={{ color: 'text.secondary' }}>
+          {needle === '' ? 'No competitors yet.' : 'No competitor matches that search.'}
+        </Typography>
+      ) : (
+        visible.map((folder) => {
+          const hasRows = folder.games.length > 0 || folder.folderDrafts.length > 0
+          const open = needle !== '' ? true : hasRows && !closed[folder.ID]
+          const nameMatches = needle !== '' && folder.name.toLowerCase().includes(needle)
+          const rowMatches = (label: string) => needle === '' || nameMatches || label.toLowerCase().includes(needle)
+          return (
+            <Paper key={folder.ID} elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, mb: 1, overflow: 'hidden' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1 }}>
+                <Box
+                  component="button"
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setClosed((current) => ({ ...current, [folder.ID]: open }))}
+                  sx={{ ...iceCrumbSx, display: 'flex', alignItems: 'center', gap: 1, flex: 1, textAlign: 'left', color: 'text.primary' }}
+                >
+                  {open ? <ExpandMoreOutlinedIcon fontSize="small" /> : <ChevronRightOutlinedIcon fontSize="small" />}
+                  <FolderOutlinedIcon fontSize="small" />
+                  <Typography sx={{ fontWeight: 800 }}>{folder.name}</Typography>
+                  <Chip size="small" label={`${folder.games.length} scouted`} />
+                </Box>
+                <AppButton size="small" onClick={() => addProduct(folder)}>
+                  Add product
+                </AppButton>
+              </Box>
+              {open ? (
+                <Box sx={{ px: 2, pb: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  {folder.folderDrafts.map((draft) => rowMatches(draft.game_name) ? (
+                    <Box key={draft.draft_key} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, py: 0.5 }}>
+                      <Box>
+                        <Typography sx={{ fontWeight: 700 }}>{draft.game_name}</Typography>
+                        <Chip size="small" color="warning" label="Draft" sx={{ fontWeight: 700, mt: 0.5 }} />
+                        {draft.by ? <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Started by {draft.by}</Typography> : null}
+                      </Box>
+                      <AppButton size="small" color="warning" onClick={() => continueDraft(draft)}>
+                        Continue
+                      </AppButton>
+                    </Box>
+                  ) : null)}
+                  {folder.games.length === 0 && folder.folderDrafts.length === 0 ? (
+                    <Typography sx={{ color: 'text.secondary', m: 0 }}>No games have been scouted yet.</Typography>
+                  ) : null}
+                  {folder.games.map((game) => {
+                    if (!rowMatches(game.name)) {
+                      return null
+                    }
+                    const owns = teamId > 0 && folder.team_ID === teamId
+                    const canEdit = owns || game.filled_by.includes(userId)
+                    return (
+                      <Box key={`${game.game_ID}:${game.name}`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, py: 0.5 }}>
+                        <Typography sx={{ fontWeight: 700 }}>{game.name}</Typography>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                          <IcePhotosButton photos={game.photos} title={`${folder.name} · ${game.name}`} />
+                          {canEdit ? (
+                            <AppButton size="small" variant="outlined" onClick={() => editGame(folder, game)}>
+                              Edit
+                            </AppButton>
+                          ) : null}
+                          <AppButton size="small" variant="outlined" onClick={() => onOpen(ice2027EvaluationPath(folder.ID, eventSlug))}>
+                            Evaluation
+                          </AppButton>
+                        </Box>
+                      </Box>
+                    )
+                  })}
+                </Box>
+              ) : null}
+            </Paper>
+          )
+        })
+      )}
+    </Box>
+  )
+}
+
 export default function Ice2027Page() {
   const { t } = useI18n()
   const { navigate, search } = useAppPath()
   const competitorId = useMemo(() => competitorIdFromSearch(search), [search])
   const extraOpen = useMemo(() => openFromSearch(search), [search])
+  const fillRequested = useMemo(() => fillFromSearch(search), [search])
+  const resumeDraftKey = useMemo(() => queryValue(search, 'draft'), [search])
+  const resumeEdit = useMemo(() => queryValue(search, 'edit'), [search])
+  const listTab = useMemo(() => listTabFromSearch(search), [search])
   const eventSlug = useMemo(() => eventSlugFromSearch(search), [search])
   const [bootstrap, setBootstrap] = useState<IceBootstrap | null>(null)
   const [failed, setFailed] = useState('')
@@ -54,8 +266,10 @@ export default function Ice2027Page() {
   const [forceNewProduct, setForceNewProduct] = useState(false)
   const [allCompetitors, setAllCompetitors] = useState<IceCompetitor[]>([])
   const [themeWorlds, setThemeWorlds] = useState<string[]>([])
+  const [fieldLocations, setFieldLocations] = useState<IceFieldLocation[]>([])
   const [mechanicsOptions, setMechanicsOptions] = useState<Record<string, string> | undefined>()
   const [mechanicsHelp, setMechanicsHelp] = useState<Record<string, string> | undefined>()
+  const [helping, setHelping] = useState(false)
 
   const loadHub = useCallback(async () => {
     if (!eventSlug) {
@@ -93,19 +307,26 @@ export default function Ice2027Page() {
       setGames([])
       setHistory([])
       setOpenMode(false)
+      setHelping(false)
       return
     }
-    const loadOpen = extraOpen || Boolean(bootstrap?.me?.attendant && bootstrap.competitors.length === 0)
+    const loadOpen = extraOpen || (listTab !== 'covered' && Boolean(bootstrap?.me?.attendant && bootstrap.competitors.length === 0))
     if (!competitorId && !loadOpen) {
       setCompetitor(null)
       setProducts([])
       setGames([])
       setHistory([])
       setOpenMode(false)
+      setHelping(false)
       return
     }
     let cancelled = false
-    const loader = competitorId && !extraOpen ? loadIceQuestionnaire(competitorId) : loadIceOpenQuestionnaire()
+    const useHelp = Boolean(competitorId && !extraOpen && fillRequested)
+    const loader = useHelp
+      ? getIceQuestionnaire(competitorId as number, { fill: true }).then((data) => ({ data, pending: false }))
+      : competitorId && !extraOpen
+        ? loadIceQuestionnaire(competitorId)
+        : loadIceOpenQuestionnaire()
     const pendingId = competitorId && !extraOpen ? competitorId : 0
     void loader
       .then(async (result) => {
@@ -121,13 +342,15 @@ export default function Ice2027Page() {
         setUpdatedAt(result.data.updated_at ?? null)
         setHistory(result.data.history ?? [])
         setOpenMode(Boolean(result.data.open || extraOpen || !competitorId))
+        setHelping(Boolean(result.data.helping))
         setForceNewProduct(Boolean(result.data.force_new_product))
         setAllCompetitors(result.data.all_competitors ?? bootstrap?.all_competitors ?? [])
         setThemeWorlds(result.data.theme_worlds ?? bootstrap?.theme_worlds ?? [])
+        setFieldLocations(result.data.field_locations ?? [])
         setMechanicsOptions(result.data.mechanics_options ?? bootstrap?.mechanics_options)
         setMechanicsHelp(result.data.mechanics_help ?? bootstrap?.mechanics_help)
         setFailed('')
-        if (result.pending && navigator.onLine) {
+        if (result.pending && navigator.onLine && !useHelp) {
           const sync = await syncIcePending()
           if (cancelled || sync.uploaded < 1) {
             return
@@ -146,9 +369,11 @@ export default function Ice2027Page() {
           setUpdatedAt(refreshed.data.updated_at ?? null)
           setHistory(refreshed.data.history ?? [])
           setOpenMode(Boolean(refreshed.data.open || extraOpen || !competitorId))
+          setHelping(Boolean(refreshed.data.helping))
           setForceNewProduct(Boolean(refreshed.data.force_new_product))
           setAllCompetitors(refreshed.data.all_competitors ?? bootstrap?.all_competitors ?? [])
           setThemeWorlds(refreshed.data.theme_worlds ?? bootstrap?.theme_worlds ?? [])
+          setFieldLocations(refreshed.data.field_locations ?? [])
           setMechanicsOptions(refreshed.data.mechanics_options ?? bootstrap?.mechanics_options)
           setMechanicsHelp(refreshed.data.mechanics_help ?? bootstrap?.mechanics_help)
           setFlash(
@@ -167,7 +392,7 @@ export default function Ice2027Page() {
     return () => {
       cancelled = true
     }
-  }, [competitorId, eventSlug, extraOpen, search, bootstrap, loadHub])
+  }, [competitorId, eventSlug, extraOpen, fillRequested, listTab, search, bootstrap, loadHub])
 
   if (!eventSlug) {
     return <IceEventPicker buildPath={(slug) => ice2027HubPath(slug)} />
@@ -182,8 +407,17 @@ export default function Ice2027Page() {
       setFlash('')
     }
     try {
-      const result = useOpen ? await persistIceOpenQuestionnaire(next) : await persistIceQuestionnaire(competitorId as number, next)
-      const loaded = useOpen ? await loadIceOpenQuestionnaire() : await loadIceQuestionnaire(competitorId as number)
+      const useHelp = helping && !useOpen && Boolean(competitorId)
+      const result = useHelp
+        ? await saveIceQuestionnaire(competitorId as number, next, { fill: true })
+        : useOpen
+          ? await persistIceOpenQuestionnaire(next)
+          : await persistIceQuestionnaire(competitorId as number, next)
+      const loaded = useHelp
+        ? { data: await getIceQuestionnaire(competitorId as number, { fill: true }) }
+        : useOpen
+          ? await loadIceOpenQuestionnaire()
+          : await loadIceQuestionnaire(competitorId as number)
       setCompetitor(loaded.data.competitor)
       setProducts(emptyProducts(loaded.data.products))
       setDrafts(loaded.data.drafts ?? [])
@@ -193,9 +427,11 @@ export default function Ice2027Page() {
       setUpdatedAt(loaded.data.updated_at ?? null)
       setHistory(loaded.data.history ?? [])
       setOpenMode(Boolean(loaded.data.open || useOpen))
+      setHelping(Boolean(loaded.data.helping))
       setForceNewProduct(Boolean(loaded.data.force_new_product))
       setAllCompetitors(loaded.data.all_competitors ?? [])
       setThemeWorlds(loaded.data.theme_worlds ?? [])
+      setFieldLocations(loaded.data.field_locations ?? [])
       if (!silent) {
         setFlash(result.message)
       }
@@ -203,6 +439,17 @@ export default function Ice2027Page() {
     } catch (error) {
       setFailed(error instanceof ApiError ? error.message : 'Questionnaire could not be saved.')
       throw error
+    }
+  }
+
+  async function discardDraft(storageId: number, draftKey: string) {
+    try {
+      setFailed('')
+      await deleteIceDraft(storageId, draftKey)
+      setFlash('Draft discarded.')
+      await loadHub()
+    } catch (error) {
+      setFailed(error instanceof ApiError ? error.message : 'Draft could not be discarded.')
     }
   }
 
@@ -215,6 +462,15 @@ export default function Ice2027Page() {
       ? evalProgress.label
       : 'Not started'
   const evalButton = evalProgress?.complete ? t('common.edit', 'Edit') : evalProgress?.started ? t('ice.continue', 'Continue') : t('ice.begin', 'Start')
+  const lists = bootstrap?.lists
+  const assignedDraftCards = lists?.assigned_drafts ?? []
+  const outsideDrafts = lists?.outside_drafts ?? []
+  const outsideFilled = lists?.outside_filled ?? []
+  const openBucket = lists?.open_bucket ?? []
+  const coveredFolders = lists?.covered ?? []
+  const userId = getStoredUser<AuthUser>()?.ID ?? 0
+  const hasOutsideRows = outsideDrafts.length > 0 || outsideFilled.length > 0 || openBucket.length > 0
+  const showingList = !competitorId && !extraOpen && !openMode
 
   return (
     <PageBackground>
@@ -248,14 +504,22 @@ export default function Ice2027Page() {
           </Box>
 
           <IceHero
-            kicker={competitor ? t('pages.scouting', 'Scouting questionnaire') : t('pages.myTasksFor', 'My {name} tasks', { name: eventName })}
-            title={competitor ? competitor.name : eventName}
+            kicker={
+              competitor
+                ? t('pages.scouting', 'Scouting questionnaire')
+                : listTab === 'covered'
+                  ? 'Games already scouted'
+                  : t('pages.myTasksFor', 'My {name} tasks', { name: eventName })
+            }
+            title={competitor ? (openMode ? 'Any competitor' : competitor.name) : eventName}
           >
             {competitor
               ? 'Add each product in a dialog. The questionnaire, your 1–5 rating, and the photos for a game are one form. New products get a name; existing ones are chosen from this competitor’s games.'
-              : me?.scout
-                ? 'Open your assigned competitor to fill the questionnaire and rate each game in one form. The Evaluation tab shows all your ratings in one table.'
-                : 'Evaluation is optional. Questionnaires are only for scouting team members.'}
+              : listTab === 'covered'
+                ? 'Each competitor lists the games that already have a questionnaire. Evaluation next to a game opens that competitor so you can rate it. Add product opens the questionnaire for that competitor.'
+                : me?.scout
+                  ? 'Open your assigned competitor, or use Any competitor for a game that is not on your list.'
+                  : 'You can evaluate games and fill a questionnaire for any competitor.'}
           </IceHero>
 
           <IceOfflineBar onUploaded={loadHub} />
@@ -267,6 +531,49 @@ export default function Ice2027Page() {
               admin={me.admin}
               showTasks={Boolean(competitorId)}
             />
+          ) : null}
+
+          {me?.attendant ? (
+            <Box sx={{ display: 'flex', gap: 2, borderBottom: '1px solid', borderColor: 'divider', mb: 3 }}>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => navigate(ice2027HubPath(eventSlug, 'mine'))}
+                sx={{
+                  border: 0,
+                  borderBottom: '2px solid',
+                  borderColor: listTab === 'mine' && showingList ? 'secondary.main' : 'transparent',
+                  bgcolor: 'transparent',
+                  color: listTab === 'mine' && showingList ? 'secondary.main' : 'text.secondary',
+                  font: 'inherit',
+                  fontWeight: 700,
+                  px: 0.5,
+                  pb: 1,
+                  cursor: 'pointer',
+                }}
+              >
+                My questionnaires
+              </Box>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => navigate(ice2027HubPath(eventSlug, 'covered'))}
+                sx={{
+                  border: 0,
+                  borderBottom: '2px solid',
+                  borderColor: listTab === 'covered' && showingList ? 'secondary.main' : 'transparent',
+                  bgcolor: 'transparent',
+                  color: listTab === 'covered' && showingList ? 'secondary.main' : 'text.secondary',
+                  font: 'inherit',
+                  fontWeight: 700,
+                  px: 0.5,
+                  pb: 1,
+                  cursor: 'pointer',
+                }}
+              >
+                Competitors data
+              </Box>
+            </Box>
           ) : null}
 
           {failed ? (
@@ -286,7 +593,7 @@ export default function Ice2027Page() {
             </Alert>
           ) : null}
 
-          {!competitorId && !extraOpen && !openMode && bootstrap && me?.attendant && me.scout ? (
+          {showingList && listTab === 'mine' && bootstrap && me?.attendant && me.scout ? (
             <>
               <Typography sx={{ color: 'text.secondary', mb: 2 }}>
                 Your team: <Box component="strong" sx={{ color: 'secondary.main' }}>{me.team?.name}</Box>
@@ -318,9 +625,9 @@ export default function Ice2027Page() {
                   </Box>
                 </Alert>
               ) : null}
-              {bootstrap.competitors.length === 0 ? (
+              {bootstrap.competitors.length === 0 && !hasOutsideRows ? (
                 <Alert severity="info">No competitors are assigned to your team yet.</Alert>
-              ) : (
+              ) : bootstrap.competitors.length > 0 ? (
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: '1fr 1fr 1fr' }, gap: 2 }}>
                   {bootstrap.competitors.map((item) => {
                     const qKind = item.questionnaire_done ? 'done' : item.questionnaire_started ? 'started' : 'todo'
@@ -364,15 +671,27 @@ export default function Ice2027Page() {
                             {qButton}
                           </AppButton>
                         </Box>
+                        {(assignedDraftCards.find((card) => card.ID === item.ID)?.drafts ?? []).map((draft) => (
+                          <Box key={draft.draft_key} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                            <Box>
+                              <Typography sx={{ fontWeight: 700 }}>{draft.game_name || 'Unfinished game'}</Typography>
+                              <Chip size="small" color="warning" label="Draft" sx={{ fontWeight: 700, mt: 0.5 }} />
+                              {draft.by ? <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Started by {draft.by}</Typography> : null}
+                            </Box>
+                            <AppButton size="small" color="warning" onClick={() => navigate(ice2027QuestionnairePath(item.ID, eventSlug, { draft: draft.draft_key }))}>
+                              Continue
+                            </AppButton>
+                          </Box>
+                        ))}
                       </Paper>
                     )
                   })}
                 </Box>
-              )}
+              ) : null}
             </>
           ) : null}
 
-          {!competitorId && !extraOpen && bootstrap && me?.attendant && me.scout && bootstrap.competitors.length > 0 ? (
+          {showingList && listTab === 'mine' && bootstrap && me?.attendant && me.scout && (bootstrap.competitors.length > 0 || hasOutsideRows) ? (
             <Paper
               elevation={0}
               sx={{
@@ -388,10 +707,10 @@ export default function Ice2027Page() {
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                 <Box>
                   <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22, mb: 0.5 }}>
-                    Extra competitors
+                    Any competitor
                   </Typography>
                   <Typography sx={{ color: 'text.secondary', mb: 1 }}>
-                    Optional. Scout any other competitor or a new product beyond your assigned list.
+                    New product or any catalog game
                   </Typography>
                   {statusChip(
                     me.extra_questionnaire?.complete ? 'done' : me.extra_questionnaire?.started ? 'started' : 'todo',
@@ -406,10 +725,74 @@ export default function Ice2027Page() {
                   {me.extra_questionnaire?.complete ? t('common.edit', 'Edit') : me.extra_questionnaire?.started ? t('ice.continue', 'Continue') : t('ice.begin', 'Start')}
                 </AppButton>
               </Box>
+              {outsideDrafts.map((card) =>
+                card.drafts.map((draft) => {
+                  const storageId = draft.storage_ID || card.storage_ID || card.ID
+                  const href = card.resume === 'help' && card.ID > 0
+                    ? ice2027QuestionnairePath(card.ID, eventSlug, { fill: true, draft: draft.draft_key })
+                    : ice2027OpenQuestionnairePath(eventSlug, { draft: draft.draft_key })
+                  return (
+                    <Box key={`${card.ID}:${draft.draft_key}`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                      <Box>
+                        <Typography sx={{ fontWeight: 800 }}>{card.name}</Typography>
+                        <Typography>{draft.game_name || 'Unfinished game'}</Typography>
+                        <Chip size="small" color="warning" label="Draft" sx={{ fontWeight: 700, mt: 0.5 }} />
+                      </Box>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                        <AppButton size="small" color="warning" onClick={() => navigate(href)}>
+                          Continue
+                        </AppButton>
+                        <AppButton size="small" variant="outlined" color="secondary" onClick={() => void discardDraft(storageId, draft.draft_key)}>
+                          Discard
+                        </AppButton>
+                      </Box>
+                    </Box>
+                  )
+                }),
+              )}
+              {outsideFilled.map((card) => (
+                <Box key={`${card.ID}:${card.game_ID}:${card.game_name}`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Box>
+                    <Typography sx={{ fontWeight: 800 }}>{card.name}</Typography>
+                    <Typography>{card.game_name}</Typography>
+                    <Chip size="small" color="success" label="Saved" sx={{ fontWeight: 700, mt: 0.5 }} />
+                  </Box>
+                  <AppButton
+                    size="small"
+                    variant="outlined"
+                    onClick={() => navigate(ice2027QuestionnairePath(card.ID, eventSlug, { fill: true, edit: card.game_ID > 0 ? String(card.game_ID) : card.game_name }))}
+                  >
+                    Edit
+                  </AppButton>
+                </Box>
+              ))}
+              {openBucket.map((card) => (
+                <Box key={`${card.name}:${card.edit}`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Box>
+                    <Typography sx={{ fontWeight: 800 }}>{card.name}</Typography>
+                    <Typography>{card.game_name}</Typography>
+                    <Chip size="small" color="success" label="Saved" sx={{ fontWeight: 700, mt: 0.5 }} />
+                  </Box>
+                  <AppButton size="small" variant="outlined" onClick={() => navigate(ice2027OpenQuestionnairePath(eventSlug, { edit: card.edit }))}>
+                    Edit
+                  </AppButton>
+                </Box>
+              ))}
             </Paper>
           ) : null}
 
-          {!competitorId && !extraOpen && bootstrap && me?.attendant && !me.scout ? (
+          {showingList && listTab === 'covered' && bootstrap && me?.attendant ? (
+            <CoveredBoard
+              folders={coveredFolders}
+              draftCards={[...outsideDrafts, ...assignedDraftCards]}
+              teamId={me.team?.ID ?? 0}
+              userId={userId}
+              eventSlug={eventSlug}
+              onOpen={(path) => navigate(path)}
+            />
+          ) : null}
+
+          {showingList && listTab === 'mine' && bootstrap && me?.attendant && !me.scout ? (
             <Alert severity="info" sx={{ mb: 2 }}>
               You are not on a scouting team. You can still add products for any competitor, and evaluation is optional.
             </Alert>
@@ -418,8 +801,14 @@ export default function Ice2027Page() {
           {(competitorId || extraOpen || openMode) && competitor ? (
             <>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 2 }}>
-                <AppButton size="small" variant="outlined" color="secondary" startIcon={<ArrowBackOutlinedIcon />} onClick={() => navigate(ice2027HubPath(eventSlug))}>
-                  My tasks
+                <AppButton
+                  size="small"
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={<ArrowBackOutlinedIcon />}
+                  onClick={() => navigate(helping ? ice2027HubPath(eventSlug, 'covered') : ice2027HubPath(eventSlug))}
+                >
+                  {helping ? 'Competitors data' : 'My tasks'}
                 </AppButton>
                 {statusChip(
                   competitor.questionnaire_done || (openMode && products.length > 0 && extraOpen && me?.extra_questionnaire?.complete)
@@ -455,10 +844,13 @@ export default function Ice2027Page() {
                 history={history}
                 allCompetitors={allCompetitors}
                 themeWorlds={themeWorlds}
+                fieldLocations={fieldLocations}
                 mechanicsOptions={mechanicsOptions}
                 mechanicsHelp={mechanicsHelp}
                 openMode={openMode}
                 forceNewProduct={forceNewProduct}
+                resumeDraftKey={resumeDraftKey}
+                resumeEdit={resumeEdit}
                 onChange={setProducts}
                 onDraftsChange={setDrafts}
                 onPersist={(next) => save(next, true)}

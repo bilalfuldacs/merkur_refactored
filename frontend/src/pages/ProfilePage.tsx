@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AlternateEmailOutlinedIcon from '@mui/icons-material/AlternateEmailOutlined'
 import BrushOutlinedIcon from '@mui/icons-material/BrushOutlined'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import CalendarViewWeekOutlinedIcon from '@mui/icons-material/CalendarViewWeekOutlined'
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined'
 import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined'
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined'
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined'
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined'
+import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined'
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined'
@@ -26,7 +28,7 @@ import TableCell from '@mui/material/TableCell'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
-import { ApiError, getMyProfile, updateMyPreferences } from '@/api'
+import { ApiError, deleteMyAvatar, getMyProfile, updateMyPreferences, uploadMyAvatar } from '@/api'
 import type { AuthUser, NotificationPreference, ProfileLogin, ProfileStake } from '@/api'
 import { useAuth } from '@/auth'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
@@ -163,6 +165,8 @@ export default function ProfilePage() {
   const [savingColors, setSavingColors] = useState(false)
   const [savingJob, setSavingJob] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   const applyProfileUser = useCallback(
@@ -256,6 +260,46 @@ export default function ProfilePage() {
     }
   }
 
+  async function onAvatarSelected(file: File | null) {
+    if (!file) {
+      return
+    }
+    setSavingAvatar(true)
+    setNotice(null)
+    try {
+      const result = await uploadMyAvatar(file)
+      applyProfileUser(result.user)
+      setNotice({ kind: 'success', text: t('profile.avatarSaved', 'Your profile picture was updated.') })
+    } catch (caught) {
+      setNotice({
+        kind: 'error',
+        text: caught instanceof ApiError ? caught.message : t('profile.avatarFailed', 'Your profile picture could not be uploaded.'),
+      })
+    } finally {
+      setSavingAvatar(false)
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = ''
+      }
+    }
+  }
+
+  async function removeAvatar() {
+    setSavingAvatar(true)
+    setNotice(null)
+    try {
+      const result = await deleteMyAvatar()
+      applyProfileUser(result.user)
+      setNotice({ kind: 'success', text: t('profile.avatarRemoved', 'Your profile picture was removed.') })
+    } catch (caught) {
+      setNotice({
+        kind: 'error',
+        text: caught instanceof ApiError ? caught.message : t('profile.avatarFailed', 'Your profile picture could not be uploaded.'),
+      })
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
+
   async function saveNotifications(value: NotificationPreference) {
     setNotice(null)
     try {
@@ -339,16 +383,48 @@ export default function ProfilePage() {
                   <UserAvatar user={previewUser} size="xl" decolorize={Boolean(profileUser?.decolorize_avatars)} />
                   <ColorField id="avatar-foreground" label={t('profile.foreground', 'Foreground')} value={color} onChange={setColor} />
                 </Box>
-                <AppButton
-                  size="medium"
-                  color="secondary"
-                  disabled={!colorsDirty || savingColors}
-                  startIcon={<BrushOutlinedIcon />}
-                  onClick={() => void saveColors()}
-                  sx={{ px: 3, py: 1, fontSize: 15, minWidth: 200, borderRadius: 2 }}
-                >
-                  {savingColors ? t('common.saving', 'Saving…') : t('profile.setColors', 'Set My Colors')}
-                </AppButton>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'center' }}>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    hidden
+                    onChange={(event) => void onAvatarSelected(event.target.files?.[0] ?? null)}
+                  />
+                  <AppButton
+                    size="medium"
+                    color="secondary"
+                    disabled={savingAvatar}
+                    startIcon={<PhotoCameraOutlinedIcon />}
+                    onClick={() => avatarInputRef.current?.click()}
+                    sx={{ px: 2.5, py: 1, fontSize: 14, borderRadius: 2 }}
+                  >
+                    {savingAvatar
+                      ? t('common.saving', 'Saving…')
+                      : t('profile.uploadPicture', 'Upload Picture')}
+                  </AppButton>
+                  {profileUser?.avatar_url ? (
+                    <AppButton
+                      size="medium"
+                      disabled={savingAvatar}
+                      startIcon={<DeleteOutlineOutlinedIcon />}
+                      onClick={() => void removeAvatar()}
+                      sx={{ px: 2.5, py: 1, fontSize: 14, borderRadius: 2 }}
+                    >
+                      {t('profile.removePicture', 'Remove Picture')}
+                    </AppButton>
+                  ) : null}
+                  <AppButton
+                    size="medium"
+                    color="secondary"
+                    disabled={!colorsDirty || savingColors}
+                    startIcon={<BrushOutlinedIcon />}
+                    onClick={() => void saveColors()}
+                    sx={{ px: 3, py: 1, fontSize: 15, minWidth: 200, borderRadius: 2 }}
+                  >
+                    {savingColors ? t('common.saving', 'Saving…') : t('profile.setColors', 'Set My Colors')}
+                  </AppButton>
+                </Box>
               </Box>
               <Typography sx={{ mt: 3, mb: 3, fontSize: 18 }}>
                 {t('profile.intro', 'This is your MERKURflow Profile. {own} Show Your Colors—your profile information will be visible in all Community features. Also, remember to keep your Job Title up-to-date… then everybody will know what you are up to. 🙂', {

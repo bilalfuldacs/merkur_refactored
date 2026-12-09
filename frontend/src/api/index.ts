@@ -1,5 +1,5 @@
 export { ApiError, apiFile, apiRequest, downloadApiFile, downloadApiFilePost, isNetworkError, openApiPdf, subscribeLoading } from './client'
-export { changeMyPassword, checkPasswordResetToken, completePasswordReset, getMe, getMyProfile, login, logout, requestPasswordReset, updateMyPreferences } from './auth'
+export { changeMyPassword, checkPasswordResetToken, completePasswordReset, deleteMyAvatar, getMe, getMyProfile, login, logout, requestPasswordReset, updateMyPreferences, uploadMyAvatar } from './auth'
 export { getTableView } from './tableView'
 export { getTableRows, getTableRow, createTableRow, updateTableRow, deleteTableRow, getTableLookups, getTableRowHistory, exportTable } from './tableRows'
 export { downloadTableAsset, getTableRowAssets, modifyTableAsset, uploadTableAsset, viewTableAsset } from './tableAssets'
@@ -305,7 +305,6 @@ export type {
   IceMe,
   IceMultigameProduct,
   IcePerson,
-  IceProgressPhoto,
   IceQuestionnaireHistory,
   IceQuestionnairePayload,
   IceQuestionnaireProducts,

@@ -27,7 +27,6 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import {
-  ApiError,
   createTableRow,
   deleteTableRow,
   getCommunityPosts,
@@ -42,11 +41,23 @@ import { AppButton } from '@/components/ui'
 import { iconForTable } from '@/components/tables/tableIcons'
 import { APP_PATHS, marketReportPath, releaseInformationSheetPath, useAppPath } from '@/routing'
 import { relationLabel } from '@/tableView'
-import type { TableColumn, TableViewSchema } from '@/tableView'
+import type { TableViewSchema } from '@/tableView'
 import { TableRecordAssets } from './TableRecordAssets'
 import { TableRecordCommunity } from './TableRecordCommunity'
 import { TableRecordField } from './TableRecordField'
 import { TableRecordHistory } from './TableRecordHistory'
+import {
+  clearCreateFormDraft,
+  readCreateFormDraft,
+  writeCreateFormDraft,
+} from './createFormStorage'
+import {
+  apiErrorMessage,
+  createPayload,
+  emptyDraft,
+  splitColumns,
+  toDraft,
+} from './tableRecordDraft'
 
 export function TableRecordDialog({
   open,
@@ -89,11 +100,15 @@ export function TableRecordDialog({
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [communityOpen, setCommunityOpen] = useState(false)
   const [communityCount, setCommunityCount] = useState(0)
+  const [createDraftRestored, setCreateDraftRestored] = useState(false)
+  /** Blocks persist until the create form has loaded (avoids wiping drafts with `{}`). */
+  const [createHydrated, setCreateHydrated] = useState(false)
   const { user } = useAuth()
   const { navigate } = useAppPath()
   const decolorize = Boolean(user?.decolorize_avatars)
   const HeadingIcon = iconForTable(schema.icon)
-  const isNew = (creating && recordId === null) || duplicateMode
+  const creatingBlank = creating && recordId === null
+  const isNew = creatingBlank || duplicateMode
   const visibleColumns = useMemo(() => {
     if (!isNew || !schema.incrementing) {
       return schema.columns
@@ -107,16 +122,21 @@ export function TableRecordDialog({
   )
   const initialRef = useRef(initialValues)
   initialRef.current = initialValues
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const persistTableRef = useRef(table)
+  persistTableRef.current = table
   const preset = JSON.stringify(initialValues ?? null)
 
   useEffect(() => {
-    const creatingBlank = creating && recordId === null
     if (!open || (!creatingBlank && recordId === null)) {
+      setCreateHydrated(false)
       return
     }
 
     let cancelled = false
     setLoading(true)
+    setCreateHydrated(false)
     setError(null)
     setShowMore(creatingBlank)
     setTab('item')
@@ -126,6 +146,7 @@ export function TableRecordDialog({
     setCommunityCount(0)
     setHistory(null)
     setHistoryError(null)
+    setCreateDraftRestored(false)
 
     const requests: Promise<unknown>[] = []
     if (!creatingBlank && recordId !== null) {
@@ -142,9 +163,21 @@ export function TableRecordDialog({
         }
 
         if (creatingBlank) {
+          const base = { ...emptyDraft(schema.columns, table), ...(initialRef.current ?? {}) }
+          // Only restore a per-table create draft when opening a plain New form (no presets).
+          const stored =
+            initialRef.current == null || Object.keys(initialRef.current).length === 0
+              ? readCreateFormDraft(table, schema)
+              : null
           setRecord({ ID: 0 })
-          setDraft({ ...emptyDraft(schema.columns), ...(initialRef.current ?? {}) })
+          if (stored) {
+            setDraft({ ...base, ...stored })
+            setCreateDraftRestored(true)
+          } else {
+            setDraft(base)
+          }
           setLookups((results[0] as Record<string, RelationLookupOption[]>) ?? {})
+          setCreateHydrated(true)
           return
         }
 
@@ -161,6 +194,7 @@ export function TableRecordDialog({
             apiErrorMessage(caught, creatingBlank ? 'Lookups could not be loaded.' : 'This record could not be loaded.'),
           )
           setRecord(null)
+          setCreateHydrated(false)
         }
       })
       .finally(() => {
@@ -187,7 +221,30 @@ export function TableRecordDialog({
     return () => {
       cancelled = true
     }
-  }, [creating, open, preset, recordId, schema.canEdit, schema.columns, table])
+  }, [creating, creatingBlank, open, preset, recordId, schema.canEdit, schema.columns, table])
+
+  // Persist create-form draft while typing — only for this table, and only after hydrate.
+  useEffect(() => {
+    if (!open || !creatingBlank || duplicateMode || !createHydrated || loading) {
+      return
+    }
+    writeCreateFormDraft(table, schema, draft, { allowClear: true })
+  }, [createHydrated, creatingBlank, draft, duplicateMode, loading, open, schema, table])
+
+  function handleClose() {
+    if (open && creatingBlank && !duplicateMode && createHydrated) {
+      writeCreateFormDraft(persistTableRef.current, schema, draftRef.current, { allowClear: true })
+    }
+    setCreateHydrated(false)
+    onClose()
+  }
+
+  function handleDiscardCreateDraft() {
+    clearCreateFormDraft(persistTableRef.current)
+    setDraft({ ...emptyDraft(schema.columns, table), ...(initialRef.current ?? {}) })
+    setCreateDraftRestored(false)
+    setError(null)
+  }
 
   useEffect(() => {
     if (!open || creating || recordId === null) {
@@ -222,6 +279,10 @@ export function TableRecordDialog({
     try {
       if (isNew) {
         const saved = await createTableRow(table, createPayload(draft))
+        if (creatingBlank) {
+          clearCreateFormDraft(table)
+          setCreateDraftRestored(false)
+        }
         setDuplicateMode(false)
         onSaved()
         onCreated?.(saved.ID)
@@ -311,7 +372,7 @@ export function TableRecordDialog({
     <>
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       fullWidth
       maxWidth={tab === 'assets' && !isNew ? 'lg' : 'md'}
       scroll="paper"
@@ -363,7 +424,7 @@ export function TableRecordDialog({
               </Badge>
             </IconButton>
           ) : null}
-          <IconButton aria-label="Close" onClick={onClose} size="small" sx={{ width: 40, height: 40 }}>
+          <IconButton aria-label="Close" onClick={handleClose} size="small" sx={{ width: 40, height: 40 }}>
             <CloseIcon sx={{ fontSize: 22 }} />
           </IconButton>
         </Box>
@@ -435,6 +496,22 @@ export function TableRecordDialog({
             {error ? (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {error}
+              </Alert>
+            ) : null}
+            {creatingBlank && createDraftRestored ? (
+              <Alert
+                severity="info"
+                sx={{ mb: 2 }}
+                action={
+                  <AppButton size="small" variant="text" color="inherit" onClick={handleDiscardCreateDraft}>
+                    {t('common.discardDraft', 'Discard draft')}
+                  </AppButton>
+                }
+              >
+                {t(
+                  'common.createDraftRestored',
+                  'Unsaved draft restored for this table. Continue editing or discard it to start blank.',
+                )}
               </Alert>
             ) : null}
             {primary.map((column) => (
@@ -545,7 +622,7 @@ export function TableRecordDialog({
           </AppButton>
         ) : null}
         <Box sx={{ flex: 1 }} />
-        <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={onClose}>
+        <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={handleClose}>
           Close
         </AppButton>
         {schema.canDelete && !isNew && recordId !== null ? (
@@ -621,76 +698,6 @@ export function TableRecordDialog({
     ) : null}
     </>
   )
-}
-
-function splitColumns(columns: TableColumn[], collapseItem: string | null, primaryCount: number) {
-  const collapseAt = collapseItem ? columns.findIndex((column) => column.key === collapseItem) : -1
-  const index = collapseAt >= 0 ? collapseAt : Math.min(primaryCount, columns.length)
-
-  return {
-    primary: columns.slice(0, index),
-    extra: columns.slice(index),
-  }
-}
-
-function toDraft(columns: TableColumn[], record: TableRow): Record<string, unknown> {
-  const draft: Record<string, unknown> = {}
-  for (const column of columns) {
-    if (column.kind === 'tags') {
-      draft[column.key] = Array.isArray(record[column.key]) ? record[column.key] : []
-      continue
-    }
-    draft[column.key] = record[column.key] ?? null
-  }
-  return draft
-}
-
-function emptyDraft(columns: TableColumn[]): Record<string, unknown> {
-  const draft: Record<string, unknown> = {}
-  for (const column of columns) {
-    if (column.kind === 'boolean') {
-      draft[column.key] = false
-      continue
-    }
-    if (column.kind === 'tags') {
-      draft[column.key] = []
-      continue
-    }
-    draft[column.key] = null
-  }
-  return draft
-}
-
-function createPayload(draft: Record<string, unknown>): Record<string, unknown> {
-  const payload: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(draft)) {
-    if (key === 'ID' && (value === null || value === '' || value === 0)) {
-      continue
-    }
-    if ((key === 'ID' || key.endsWith('_ID')) && typeof value === 'string' && /^\d+$/.test(value)) {
-      payload[key] = Number(value)
-      continue
-    }
-    payload[key] = value
-  }
-  return payload
-}
-
-function apiErrorMessage(caught: unknown, fallback: string): string {
-  if (!(caught instanceof ApiError)) {
-    return fallback
-  }
-
-  const fieldErrors = Object.values(caught.errors)
-    .flat()
-    .map((message) => message.trim())
-    .filter(Boolean)
-
-  if (fieldErrors.length > 0) {
-    return fieldErrors.join(' ')
-  }
-
-  return caught.message.trim() || fallback
 }
 
 function formatSavedAt(value: unknown): string | null {

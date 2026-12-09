@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import { MerkurLogo } from '@/components/brand'
-import { HomeColumns, HomeLaunchpad, HomeSearch, OnlineNow } from '@/components/home'
+import { HomeColumns, HomeLaunchpad, OnlineNow } from '@/components/home'
 import { AppFooter, AppHeader, PageBackground } from '@/components/layout'
 
 export default function HomePage() {
@@ -18,8 +18,8 @@ export default function HomePage() {
           px: { xs: 3, md: 8, lg: 12 },
         }}
       >
-        <Box sx={{ flexShrink: 0, pt: { xs: 2, md: 3 } }}>
-          <Box sx={{ textAlign: 'center', mb: 2 }}>
+        <Box sx={{ flexShrink: 0, pt: { xs: 1.5, md: 2.5 } }}>
+          <Box sx={{ textAlign: 'center', mb: { xs: 1.25, md: 1.75 } }}>
             <MerkurLogo
               variant="positive"
               alt="MERKURflow"
@@ -39,11 +39,11 @@ export default function HomePage() {
             minHeight: 0,
             display: 'flex',
             flexDirection: 'column',
-            px: { xs: 2, md: 5, lg: 7 },
+            px: { xs: 1, md: 4, lg: 7 },
+            pt: { xs: 0.5, md: 0 },
           }}
         >
           <Box sx={{ flexShrink: 0 }}>
-            <HomeSearch />
             <HomeLaunchpad />
           </Box>
           <HomeColumns />

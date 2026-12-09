@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import StarIcon from '@mui/icons-material/Star'
 import Box from '@mui/material/Box'
@@ -19,7 +20,7 @@ export function MarketLabel({
         <Box
           component={onOpen ? 'button' : 'span'}
           type={onOpen ? 'button' : undefined}
-          onClick={(event) => {
+          onClick={(event: MouseEvent<HTMLElement>) => {
             event.stopPropagation()
             onOpen?.()
           }}

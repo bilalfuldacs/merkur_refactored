@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { MouseEvent } from 'react'
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
 import AddIcon from '@mui/icons-material/Add'
 import BoltIcon from '@mui/icons-material/Bolt'
 import GridOnOutlinedIcon from '@mui/icons-material/GridOnOutlined'
@@ -15,27 +16,35 @@ import type { TableExportFormat } from '@/api'
 import { TableSettingsPanel } from '@/components/tableView/TableSettingsPanel'
 import { AppButton } from '@/components/ui'
 import { catalogItem, useI18n } from '@/i18n'
-import type { TableViewSchema, TableViewState } from '@/tableView'
+import type { TableViewMode, TableViewSchema, TableViewState } from '@/tableView'
 
 export function TableBrowseSidebar({
   schema,
   draft,
-  isDefaultDraft,
+  viewMode,
+  hasStoredDraft,
   exporting = false,
   onDraftChange,
   onApply,
   onResetToDefault,
+  onSelectDefaultView,
+  onSelectDraftView,
   onNew,
+  onLinkedCreate,
   onExport,
 }: {
   schema: TableViewSchema
   draft: TableViewState
-  isDefaultDraft: boolean
+  viewMode: TableViewMode
+  hasStoredDraft: boolean
   exporting?: boolean
   onDraftChange: (patch: Partial<TableViewState>) => void
   onApply: () => void
   onResetToDefault: () => void
+  onSelectDefaultView: () => void
+  onSelectDraftView: () => void
   onNew?: () => void
+  onLinkedCreate?: () => void
   onExport?: (format: TableExportFormat, preview?: Window | null) => void
 }) {
   const [showMore, setShowMore] = useState(false)
@@ -47,18 +56,22 @@ export function TableBrowseSidebar({
       schema={schema}
       draft={draft}
       showMore={showMore}
-      isDefaultDraft={isDefaultDraft}
+      viewMode={viewMode}
+      hasStoredDraft={hasStoredDraft}
       canEdit={schema.canEdit}
       onShowMoreChange={setShowMore}
       onDraftChange={onDraftChange}
       onApply={onApply}
       onResetToDefault={onResetToDefault}
+      onSelectDefaultView={onSelectDefaultView}
+      onSelectDraftView={onSelectDraftView}
       actions={
         <TableActions
           canEdit={schema.canEdit}
           itemName={itemName}
           exporting={exporting}
           onNew={onNew}
+          onLinkedCreate={onLinkedCreate}
           onExport={onExport}
         />
       }
@@ -71,12 +84,14 @@ function TableActions({
   itemName,
   exporting,
   onNew,
+  onLinkedCreate,
   onExport,
 }: {
   canEdit: boolean
   itemName: string
   exporting: boolean
   onNew?: () => void
+  onLinkedCreate?: () => void
   onExport?: (format: TableExportFormat, preview?: Window | null) => void
 }) {
   const { t } = useI18n()
@@ -118,6 +133,18 @@ function TableActions({
         >
           {t('common.newItem', 'New {name}', { name: itemName })}
         </AppButton>
+        {onLinkedCreate ? (
+          <AppButton
+            size="medium"
+            variant="outlined"
+            color="info"
+            startIcon={<AccountTreeOutlinedIcon />}
+            disabled={!canEdit}
+            onClick={onLinkedCreate}
+          >
+            {t('linkedCreate.action', 'Create linked…')}
+          </AppButton>
+        ) : null}
         <AppButton
           size="medium"
           variant="outlined"

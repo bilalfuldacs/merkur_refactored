@@ -32,7 +32,7 @@ export function RouteError() {
         to={APP_PATHS.home}
         sx={{ color: 'info.main', fontWeight: 700, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
       >
-        Back to homejgljglukglugutgouylgoutgoug
+        Back to home
       </Box>
     </Box>
   )

@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined'
 import KeyboardDoubleArrowDownIcon from '@mui/icons-material/KeyboardDoubleArrowDown'
+import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import SouthIcon from '@mui/icons-material/South'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
@@ -28,6 +29,8 @@ export function TableFilterCard({
   onShowMoreChange,
   onDraftChange,
   onApply,
+  onResetToDefault,
+  isDefaultDraft = false,
 }: {
   schema: TableViewSchema
   draft: TableViewState
@@ -35,6 +38,8 @@ export function TableFilterCard({
   onShowMoreChange: (open: boolean) => void
   onDraftChange: (patch: Partial<TableViewState>) => void
   onApply: () => void
+  onResetToDefault?: () => void
+  isDefaultDraft?: boolean
 }) {
   const { t } = useI18n()
   const primaryColumns = schema.columns.slice(0, schema.primaryColumnCount)
@@ -161,15 +166,30 @@ export function TableFilterCard({
           </AppButton>
         </>
       ) : null}
-      <AppButton
-        type="submit"
-        size="medium"
-        fullWidth
-        startIcon={<CheckCircleOutlineOutlinedIcon />}
-        sx={{ bgcolor: 'grey.700', color: 'common.white', '&:hover': { bgcolor: 'grey.800' } }}
-      >
-        {t('common.apply', 'Apply')}
-      </AppButton>
+      <Box sx={{ display: 'grid', gridTemplateColumns: onResetToDefault ? '1fr 1fr' : '1fr', gap: 1 }}>
+        {onResetToDefault ? (
+          <AppButton
+            type="button"
+            size="medium"
+            variant="outlined"
+            color="inherit"
+            disabled={isDefaultDraft}
+            startIcon={<RestartAltOutlinedIcon />}
+            onClick={onResetToDefault}
+          >
+            {t('common.resetFilters', 'Reset')}
+          </AppButton>
+        ) : null}
+        <AppButton
+          type="submit"
+          size="medium"
+          fullWidth
+          startIcon={<CheckCircleOutlineOutlinedIcon />}
+          sx={{ bgcolor: 'grey.700', color: 'common.white', '&:hover': { bgcolor: 'grey.800' } }}
+        >
+          {t('common.apply', 'Apply')}
+        </AppButton>
+      </Box>
     </Box>
   )
 }

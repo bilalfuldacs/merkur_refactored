@@ -38,6 +38,7 @@ class ScoutEventController extends Controller
             'slug' => ['nullable', 'string', 'max:32'],
             'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'icon' => ['nullable', 'string', 'max:40'],
+            'kind' => ['nullable', 'string', 'in:exhibition,market_visit'],
         ]);
 
         try {
@@ -46,6 +47,7 @@ class ScoutEventController extends Controller
                 (string) ($data['slug'] ?? ''),
                 isset($data['year']) ? (int) $data['year'] : null,
                 (string) ($data['icon'] ?? 'fa-binoculars'),
+                (string) ($data['kind'] ?? 'exhibition'),
             );
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -67,6 +69,7 @@ class ScoutEventController extends Controller
             'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'icon' => ['nullable', 'string', 'max:40'],
             'active' => ['required', 'boolean'],
+            'kind' => ['nullable', 'string', 'in:exhibition,market_visit'],
         ]);
 
         try {
@@ -76,6 +79,7 @@ class ScoutEventController extends Controller
                 array_key_exists('year', $data) ? ($data['year'] === null ? null : (int) $data['year']) : $event->year,
                 (string) ($data['icon'] ?? $event->icon),
                 (bool) $data['active'],
+                (string) ($data['kind'] ?? $event->kind ?? 'exhibition'),
             );
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);

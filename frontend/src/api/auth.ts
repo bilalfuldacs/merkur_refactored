@@ -29,6 +29,7 @@ export type AuthUser = {
   ID: number
   username: string
   initials: string | null
+  avatar_url?: string | null
   firstname: string | null
   lastname: string | null
   name_COMBINED: string | null
@@ -120,6 +121,21 @@ export function changeMyPassword(body: ChangePasswordRequest): Promise<{ message
   return apiRequest<{ message: string }>('/me/password', {
     method: 'POST',
     body,
+  })
+}
+
+export function uploadMyAvatar(file: File): Promise<{ user: AuthUser }> {
+  const body = new FormData()
+  body.append('avatar', file)
+  return apiRequest<{ user: AuthUser }>('/me/avatar', {
+    method: 'POST',
+    body,
+  })
+}
+
+export function deleteMyAvatar(): Promise<{ user: AuthUser }> {
+  return apiRequest<{ user: AuthUser }>('/me/avatar', {
+    method: 'DELETE',
   })
 }
 
