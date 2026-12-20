@@ -171,20 +171,41 @@ class Ice2027Controller extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $ice = $this->iceFor($request);
-        abort_unless($ice->canManage($request->user()), 403, 'Only administrators can view this scouting dashboard.');
+        $user = $request->user();
+        $full = $ice->canManage($user);
+        $scout = $ice->isScout((int) $user->ID);
+        abort_unless(
+            $full || $scout,
+            403,
+            'The dashboard is only available to scouting team members, or to people given full access for this event.',
+        );
 
         $filters = [
-            'team_ID' => (int) $request->query('team', 0),
-            'competitor_ID' => (int) $request->query('competitor', 0),
-            'game_type' => (string) $request->query('type', ''),
-            'would_play' => (string) $request->query('play', ''),
+            'team_ID' => $full ? (int) $request->query('team', 0) : 0,
+            'competitor_ID' => $full ? (int) $request->query('competitor', 0) : 0,
+            'game_type' => $full ? (string) $request->query('type', '') : '',
+            'would_play' => $full ? (string) $request->query('play', '') : '',
         ];
-        $view = (string) $request->query('view', 'evaluation');
-        if ($view === 'questionnaire') {
-            return response()->json($ice->questionnaireDashboard($filters));
+        $view = $full && (string) $request->query('view', 'evaluation') === 'questionnaire' ? 'questionnaire' : 'evaluation';
+        $payload = $view === 'questionnaire'
+            ? $ice->questionnaireDashboard($filters)
+            : $ice->evaluationDashboard($filters);
+        $payload['full'] = $full;
+        $payload['scout'] = $scout;
+        $payload['admin'] = $full;
+        $payload['attendant'] = $ice->isAttendant($user);
+        $payload['team_count'] = count($ice->teams());
+        if (! $full) {
+            $payload['games'] = [];
+            $payload['ratings'] = [];
+            $payload['by_type'] = [];
+            $payload['photo_games'] = [];
+            $payload['winner'] = null;
+            $payload['official'] = [];
+            unset($payload['by_criterion']);
         }
 
-        return response()->json($ice->evaluationDashboard($filters));
+        return response()->json($payload);
     }
 
     public function dashboardExport(Request $request): StreamedResponse

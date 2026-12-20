@@ -12,7 +12,7 @@ import { IceHero, iceCrumbSx } from './IceChrome'
 
 export function IceEventPicker({
   buildPath,
-  kicker = 'Competitor Intelligence',
+  kicker = 'Competitive Intelligence',
 }: {
   buildPath: (slug: string) => string
   kicker?: string

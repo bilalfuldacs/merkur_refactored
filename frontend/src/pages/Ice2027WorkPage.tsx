@@ -38,7 +38,7 @@ export default function Ice2027WorkPage() {
   const [competitor, setCompetitor] = useState('')
   const [gameQuery, setGameQuery] = useState('')
   const [failed, setFailed] = useState('')
-  const eventName = board?.event?.name ?? bootstrap?.event?.name ?? 'Competitor Intelligence'
+  const eventName = board?.event?.name ?? bootstrap?.event?.name ?? 'Competitive Intelligence'
 
   useEffect(() => {
     document.title = `${eventName} ${t('ice.teamsWork', 'Teams work')} | MERKURflow`
@@ -119,6 +119,7 @@ export default function Ice2027WorkPage() {
             current="work"
             attendant={Boolean(bootstrap?.me.attendant)}
             admin={Boolean(bootstrap?.me.admin)}
+            scout={Boolean(bootstrap?.me.scout)}
           />
 
           {failed ? (

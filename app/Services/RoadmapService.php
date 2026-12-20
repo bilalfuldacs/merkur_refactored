@@ -114,6 +114,7 @@ class RoadmapService
                 'studio' => $concept?->studio?->name,
                 'studio_owner' => $this->personSummary($concept?->studio?->primaryContact),
                 'pm_owners' => $marketId ? ($pmOwners[(int) $marketId] ?? []) : [],
+                'segment' => $market?->segment ?? $market?->segment_type,
                 'target_market' => $market === null ? null : [
                     'ID' => $market->ID,
                     'name' => $market->name,

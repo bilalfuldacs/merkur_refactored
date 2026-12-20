@@ -38,8 +38,12 @@ export function FeedbackDetailDialog({
           <Chip size="small" label={feedbackStatusLabel(t, item.status)} sx={{ fontWeight: 700, mb: 2 }} />
           <Box sx={{ display: 'grid', gap: 1.5 }}>
             <DetailRow label={t('feedback.area', 'Area')} value={feedbackAreaLabel(t, item.related_area || 'General')} />
+            {item.department ? <DetailRow label={t('feedback.department', 'Department')} value={item.department} /> : null}
+            {item.priority ? <DetailRow label={t('feedback.priority', 'Priority')} value={item.priority} /> : null}
             <DetailRow label={t('feedback.submitted', 'Submitted')} value={formatSubmittedAt(item.submitted_at, locale)} />
             <DetailRow label={t('feedback.description', 'Description')} value={item.description} />
+            {item.expected_impact ? <DetailRow label={t('feedback.expectedImpact', 'Expected impact')} value={item.expected_impact} /> : null}
+            {item.admin_notes ? <DetailRow label={t('feedback.adminNotes', 'Admin notes')} value={item.admin_notes} /> : null}
           </Box>
           {item.has_screenshot ? (
             <AppButton variant="outlined" color="secondary" size="small" sx={{ mt: 2.5 }} onClick={() => void openFeedbackScreenshot(item.id)}>

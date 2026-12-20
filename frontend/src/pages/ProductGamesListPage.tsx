@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import CasinoOutlinedIcon from '@mui/icons-material/CasinoOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
@@ -33,6 +33,23 @@ export default function ProductGamesListPage() {
   const versionId = versionFromSearch()
   const [payload, setPayload] = useState<ProductGamesListPayload | null>(null)
   const [failed, setFailed] = useState(false)
+  const alphabetical = useMemo(() => {
+    if (!payload) {
+      return []
+    }
+    const seen = new Set<number>()
+    const games = []
+    for (const section of payload.sections) {
+      for (const game of section.games) {
+        if (seen.has(game.ID)) {
+          continue
+        }
+        seen.add(game.ID)
+        games.push(game)
+      }
+    }
+    return games.sort((left, right) => (left.name || '').localeCompare(right.name || ''))
+  }, [payload])
 
   useEffect(() => {
     document.title = `${t('pages.allGames', 'All Games')} | MERKURflow`
@@ -119,6 +136,9 @@ export default function ProductGamesListPage() {
                   </Box>
                 </Alert>
               ) : null}
+              <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22, mb: 2 }}>
+                By Inheritance
+              </Typography>
               {payload.sections.map((section) => (
                 <Box key={section.version_ID} sx={{ mb: 4 }}>
                   <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22 }}>
@@ -167,6 +187,35 @@ export default function ProductGamesListPage() {
                   </Box>
                 </Box>
               ))}
+              <Typography component="h2" sx={{ fontWeight: 800, fontSize: 22, mb: 2 }}>
+                Alphabetically
+              </Typography>
+              <Box component="ol" sx={{ pl: 3, mb: 4 }}>
+                {alphabetical.map((game) => (
+                  <Box
+                    component="li"
+                    key={game.ID}
+                    sx={{ mb: 0.75, textDecoration: game.removed ? 'line-through' : 'none', color: game.removed ? 'text.secondary' : 'inherit' }}
+                  >
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => navigate(`${tableBrowsePath('games')}?id=${game.ID}`)}
+                      sx={{ ...crumbSx, fontWeight: 800, color: game.removed ? 'text.secondary' : 'info.main' }}
+                    >
+                      {game.name}
+                    </Box>
+                    {game.ID_text ? <Box component="code" sx={{ mx: 0.75 }}>{game.ID_text}</Box> : null}
+                    {game.adopted ? <Chip size="small" label="adopted" sx={{ ml: 0.5, height: 20 }} /> : null}
+                    {game.studio ? ` · ${game.studio}` : ''}
+                    {game.removed && game.removed_in ? (
+                      <Typography component="small" sx={{ color: 'error.main', ml: 1 }}>
+                        Removed in {game.removed_in}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                ))}
+              </Box>
             </>
           ) : null}
         </Box>

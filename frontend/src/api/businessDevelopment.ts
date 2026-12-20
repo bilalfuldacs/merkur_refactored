@@ -136,3 +136,38 @@ export function updateBdSegment(input: BdSegmentInput & { id: number }) {
     body: input,
   })
 }
+
+export type BdAssetFile = {
+  filename: string
+  name: string
+  tlp: string
+  tlp_label?: string
+  folder: string | null
+  size_label: string
+}
+
+export function getBdAssets(table: 'bd_markets' | 'bd_segments', id: number) {
+  return apiRequest<{ files: BdAssetFile[] }>(`/business-development/${table}/${id}/assets`)
+}
+
+export function bdAssetFilePath(table: 'bd_markets' | 'bd_segments', id: number, file: BdAssetFile) {
+  const params = new URLSearchParams({ tlp: file.tlp, f: file.filename })
+  if (file.folder) {
+    params.set('sf', file.folder)
+  }
+  return `/business-development/${table}/${id}/assets/file?${params.toString()}`
+}
+
+export function getBdHistory(table: 'bd_markets' | 'bd_segments', id: number) {
+  return apiRequest<{ revisions: Record<string, unknown>[] }>(`/business-development/${table}/${id}/history`)
+}
+
+export function uploadBdAsset(table: 'bd_markets' | 'bd_segments', id: number, file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('tlp', 'amber')
+  return apiRequest<{ files: BdAssetFile[] }>(`/business-development/${table}/${id}/assets`, {
+    method: 'POST',
+    body,
+  })
+}

@@ -46,19 +46,12 @@ const CRITERIA = [
   ['entertainment', 'Entertainment'],
   ['innovation', 'Innovation'],
   ['potential', 'Potential'],
-  ['general', 'General'],
+  ['general', 'Overall'],
 ] as const
 
 const SCORE_FIELDS = CRITERIA.map(([field]) => field)
 const REQUIRED = 5
 const MAX_ROWS = 40
-const FIELD_LABELS: Record<string, string> = {
-  competitor: 'Competitor',
-  game: 'Game',
-  ...Object.fromEntries(CRITERIA),
-  would_play: 'Would you play this game',
-}
-
 const SCALE_CHIPS = ([5, 4, 3, 2, 1] as const).map((score) => `${score} = ${ICE_RATING_SCALE[score]}`)
 const SCALE_LEGEND = ([5, 4, 3, 2, 1] as const)
   .map((score) => `${score} = ${ICE_RATING_SCALE[score]}`)
@@ -144,6 +137,71 @@ function rowState(row: IceEvalRow): { started: boolean; complete: boolean; missi
   }
   const filled = 11 - missing.length
   return { started: filled > 0, complete: missing.length === 0, missing }
+}
+
+function rowIsOpen(row: IceEvalRow): boolean {
+  const competitorOk = Number(row.competitor_ID ?? 0) > 0 || Boolean(row.competitor?.trim())
+  const gameOk = catalogGameId(row) > 0 || (row.game_name ?? '').trim() !== ''
+  return !competitorOk && !gameOk
+}
+
+function focusEvaluationGame(
+  rows: IceEvalRow[],
+  catalog: IceGame[],
+  focusId: number | null,
+  focusGameId: number,
+  focusGameName: string,
+  maxRows: number,
+): { rows: IceEvalRow[]; openIndex: number | null } {
+  if (!focusId || (focusGameId < 1 && focusGameName === '')) {
+    return { rows, openIndex: null }
+  }
+  const matched =
+    (focusGameId > 0
+      ? catalog.find((game) => game.ID === focusGameId && game.competitor_ID === focusId)
+      : undefined) ??
+    (focusGameName !== ''
+      ? catalog.find(
+          (game) => game.competitor_ID === focusId && game.name.trim().toLowerCase() === focusGameName.toLowerCase(),
+        )
+      : undefined)
+  const targetId = matched?.ID ?? 0
+  const targetName = (matched?.name ?? focusGameName).trim()
+  if (targetId < 1 && targetName === '') {
+    return { rows, openIndex: null }
+  }
+  const existing = rows.findIndex((row) => {
+    if (Number(row.competitor_ID ?? 0) !== focusId) {
+      return false
+    }
+    const rowGame = catalogGameId(row)
+    const rowName = (row.game_name ?? '').trim().toLowerCase()
+    if (targetId > 0 && (rowGame === targetId || rowName === targetName.toLowerCase())) {
+      return true
+    }
+    return targetId < 1 && targetName !== '' && rowName === targetName.toLowerCase()
+  })
+  if (existing >= 0) {
+    return { rows, openIndex: existing }
+  }
+  const focusRow: IceEvalRow = {
+    ...emptyRow(),
+    competitor_ID: focusId,
+    game_ID: targetId > 0 ? targetId : '__new__',
+    game_name: targetName,
+    is_new_product: targetId < 1,
+  }
+  const next = rows.map((row) => ({ ...row }))
+  const openIndex = next.findIndex((row) => rowIsOpen(row))
+  if (openIndex >= 0) {
+    next[openIndex] = { ...next[openIndex], ...focusRow }
+    return { rows: next, openIndex }
+  }
+  if (next.length < maxRows) {
+    next.push(focusRow)
+    return { rows: next, openIndex: next.length - 1 }
+  }
+  return { rows: next, openIndex: null }
 }
 
 function usedCatalogIds(rows: IceEvalRow[], except: number): number[] {
@@ -456,6 +514,11 @@ export default function Ice2027EvaluationPage() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const focusId = useMemo(() => competitorIdFromSearch(search), [search])
+  const focusGameId = useMemo(() => {
+    const id = Number(new URLSearchParams(search).get('g'))
+    return Number.isInteger(id) && id > 0 ? id : 0
+  }, [search])
+  const focusGameName = useMemo(() => new URLSearchParams(search).get('game')?.trim() ?? '', [search])
   const eventSlug = useMemo(() => eventSlugFromSearch(search), [search])
   const [payload, setPayload] = useState<IceEvaluationPayload | null>(null)
   const [rows, setRows] = useState<IceEvalRow[]>(Array.from({ length: REQUIRED }, emptyRow))
@@ -570,17 +633,22 @@ export default function Ice2027EvaluationPage() {
       setFailed('')
       setOpenRow(null)
       setSearchQuery('')
+      const rowMax = result.data.eval_max_rows ?? MAX_ROWS
       if (result.draft) {
         const restored = applyRows(
           result.draft,
           result.data.eval_required_rows ?? REQUIRED,
-          result.data.eval_max_rows ?? MAX_ROWS,
+          rowMax,
         )
-        setRows(restored)
+        const focused = focusEvaluationGame(restored, result.data.games ?? [], focusId, focusGameId, focusGameName, rowMax)
+        setRows(focused.rows)
+        setOpenRow(focused.openIndex)
         setDraftBanner(true)
         setFlash('Restored unsaved draft')
       } else {
-        setRows(serverRows)
+        const focused = focusEvaluationGame(serverRows, result.data.games ?? [], focusId, focusGameId, focusGameName, rowMax)
+        setRows(focused.rows)
+        setOpenRow(focused.openIndex)
         setDraftBanner(false)
       }
     } catch (error) {
@@ -588,7 +656,7 @@ export default function Ice2027EvaluationPage() {
     } finally {
       applyingRef.current = false
     }
-  }, [applyRows, eventSlug, focusId, search])
+  }, [applyRows, eventSlug, focusGameId, focusGameName, focusId, search])
 
   useEffect(() => {
     void loadEval()
@@ -730,14 +798,10 @@ export default function Ice2027EvaluationPage() {
     const nextInvalid: Record<number, string[]> = {}
     rows.forEach((row, index) => {
       const state = rowState(row)
-      if (state.complete) {
-        return
-      }
-      if (!state.started) {
+      if (state.complete || !state.started) {
         return
       }
       nextInvalid[index] = state.missing
-      messages.push(`Row ${index + 1}: please fill in ${state.missing.map((field) => FIELD_LABELS[field] ?? field).join(', ')}.`)
     })
     const seen: Record<string, number> = {}
     rows.forEach((row, index) => {
@@ -754,7 +818,7 @@ export default function Ice2027EvaluationPage() {
     })
     if (messages.length > 0) {
       setInvalid(nextInvalid)
-      setFailed(`Please complete the highlighted rows before saving. ${messages.join(' ')}`)
+      setFailed(messages.join(' '))
       const firstInvalid = Object.keys(nextInvalid)
         .map(Number)
         .sort((a, b) => a - b)[0]
@@ -765,6 +829,7 @@ export default function Ice2027EvaluationPage() {
       setSaving(false)
       return
     }
+    setInvalid(nextInvalid)
 
     try {
       const result = await persistIceEvaluation(rows)
@@ -869,7 +934,7 @@ export default function Ice2027EvaluationPage() {
 
           <IceOfflineBar onUploaded={loadEval} />
 
-          <IceTabs current="evaluation" attendant admin={Boolean(payload?.admin)} showTasks />
+          <IceTabs current="evaluation" attendant admin={Boolean(payload?.admin)} scout={Boolean(payload?.scout)} showTasks />
 
           {draftBanner ? (
             <Alert
@@ -877,7 +942,7 @@ export default function Ice2027EvaluationPage() {
               sx={{ mb: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
               action={
                 <AppButton size="small" variant="outlined" color="secondary" onClick={() => void discardDraft()}>
-                  Discard
+                  Discard draft
                 </AppButton>
               }
             >
@@ -925,7 +990,7 @@ export default function Ice2027EvaluationPage() {
                       '&:hover': { borderColor: 'common.white', bgcolor: 'rgba(255,255,255,0.08)' },
                     }}
                   >
-                    Add row
+                    Add another game
                   </AppButton>
                 ) : undefined
               }
@@ -1342,7 +1407,7 @@ export default function Ice2027EvaluationPage() {
                       disabled={rows.length >= maxRows}
                       onClick={addRow}
                     >
-                      Add row
+                      Add another game
                     </AppButton>
                   </Box>
                 </>

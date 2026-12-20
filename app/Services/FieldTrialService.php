@@ -56,7 +56,45 @@ class FieldTrialService
             'mars_statuses' => self::MARS_STATUSES,
             'photo_max_bytes' => self::PHOTO_MAX_BYTES,
             'video_max_bytes' => self::VIDEO_MAX_BYTES,
+            'trial_games' => $this->trialGameOptions(),
         ];
+    }
+
+    /**
+     * @return list<array{id: int, label: string}>
+     */
+    private function trialGameOptions(): array
+    {
+        $ids = DB::table('field_trial_games')
+            ->where('game_ID', '>', 0)
+            ->distinct()
+            ->pluck('game_ID')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('games as g')
+            ->join('game_concepts as gc', 'gc.ID', '=', 'g.concept_ID')
+            ->join('platforms as p', 'p.ID', '=', 'g.platform_ID')
+            ->whereIn('g.ID', $ids)
+            ->orderBy('gc.name')
+            ->orderBy('p.name')
+            ->get(['g.ID', 'gc.name as concept_name', 'p.name as platform_name', 'g.ID_text'])
+            ->map(function ($row) {
+                $code = trim((string) $row->ID_text);
+                $label = $row->concept_name.' · '.$row->platform_name;
+                if ($code !== '') {
+                    $label .= ' ('.$code.')';
+                }
+
+                return [
+                    'id' => (int) $row->ID,
+                    'label' => $label,
+                ];
+            })
+            ->all();
     }
 
     /**

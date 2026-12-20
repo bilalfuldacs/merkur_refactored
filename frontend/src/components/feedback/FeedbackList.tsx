@@ -20,15 +20,23 @@ export function FeedbackList({
   items,
   query,
   status,
+  fromDate,
+  toDate,
   onQueryChange,
   onStatusChange,
+  onFromDateChange,
+  onToDateChange,
   onSelect,
 }: {
   items: FeedbackSubmission[]
   query: string
   status: string
+  fromDate: string
+  toDate: string
   onQueryChange: (value: string) => void
   onStatusChange: (value: string) => void
+  onFromDateChange: (value: string) => void
+  onToDateChange: (value: string) => void
   onSelect: (item: FeedbackSubmission) => void
 }) {
   const { locale, t } = useI18n()
@@ -38,7 +46,7 @@ export function FeedbackList({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 200px' },
+          gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 160px 150px 150px' },
           gap: 1.5,
           mb: 2,
         }}
@@ -58,6 +66,22 @@ export function FeedbackList({
             </MenuItem>
           ))}
         </AppTextField>
+        <AppTextField
+          size="small"
+          type="date"
+          label={t('feedback.from', 'From')}
+          value={fromDate}
+          onChange={(event) => onFromDateChange(event.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <AppTextField
+          size="small"
+          type="date"
+          label={t('feedback.to', 'To')}
+          value={toDate}
+          onChange={(event) => onToDateChange(event.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
       </Box>
 
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'common.white' }}>

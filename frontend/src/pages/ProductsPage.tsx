@@ -9,7 +9,7 @@ import InputAdornment from '@mui/material/InputAdornment'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { getProductPanorama } from '@/api'
+import { getProductPanorama, getProductPanoramaResolve } from '@/api'
 import type { ProductScope, ProductVersion } from '@/api'
 import { useAuth } from '@/auth'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
@@ -112,7 +112,30 @@ export default function ProductsPage() {
   const [filters, setFilters] = useState<ProductFilterState>(emptyProductFilters)
   const [moreOpen, setMoreOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(initial.id)
+  const [expandAll, setExpandAll] = useState(false)
   const canEdit = Boolean(user?.role?.['may_create-update_items'])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const table = params.get('t')
+    const id = Number(params.get('ID') || params.get('id'))
+    if (!table || !Number.isInteger(id) || id < 1) {
+      return
+    }
+    let cancelled = false
+    void getProductPanoramaResolve(table, id)
+      .then((result) => {
+        if (cancelled) {
+          return
+        }
+        setScope(result.scope)
+        setSelectedId(result.version_ID)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     document.title = `${t('pages.productsPanorama', 'Products Panorama')} | MERKURflow`
@@ -247,6 +270,15 @@ export default function ProductsPage() {
                     },
                   }}
                 />
+                <AppButton
+                  variant="outlined"
+                  color="secondary"
+                  size="small"
+                  onClick={() => setExpandAll((current) => !current)}
+                  sx={{ fontWeight: 700, ml: { md: 'auto' } }}
+                >
+                  {expandAll ? 'Collapse All' : 'Expand All'}
+                </AppButton>
                 {canEdit ? (
                   <AppButton
                     variant="outlined"
@@ -254,7 +286,7 @@ export default function ProductsPage() {
                     size="small"
                     startIcon={<AddOutlinedIcon />}
                     onClick={() => navigate(`${tableBrowsePath('versions')}?new=1`)}
-                    sx={{ fontWeight: 700, ml: { md: 'auto' } }}
+                    sx={{ fontWeight: 700 }}
                   >
                     New version
                   </AppButton>
@@ -273,6 +305,17 @@ export default function ProductsPage() {
                     onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
                     onClear={() => setFilters(emptyProductFilters)}
                   />
+                  {expandAll ? (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
+                      {filtered.length === 0 ? (
+                        <Typography color="text.secondary">No versions match this view.</Typography>
+                      ) : (
+                        filtered.map((version) => (
+                          <VersionDetail key={version.ID} version={version} canEdit={canEdit} onOpen={navigate} />
+                        ))
+                      )}
+                    </Box>
+                  ) : (
                   <Box
                     sx={{
                       display: 'grid',
@@ -307,6 +350,7 @@ export default function ProductsPage() {
                       </Box>
                     )}
                   </Box>
+                  )}
                 </>
               )}
             </>

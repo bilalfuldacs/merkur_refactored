@@ -123,13 +123,19 @@ export function getTableRowHistory(table: string, id: number): Promise<TableHist
 export async function exportTable(
   table: string,
   format: TableExportFormat,
-  query: TableRowsQuery & { columns?: string[]; preview?: Window | null } = {},
+  query: TableRowsQuery & { columns?: string[]; preview?: Window | null; all?: boolean } = {},
 ): Promise<void> {
   const params = new URLSearchParams()
   const fileFormat = format === 'print' ? 'pdf' : format
   params.set('format', fileFormat)
   if (format === 'print') {
     params.set('inline', '1')
+  }
+  if (query.q) {
+    params.set('q', query.q)
+  }
+  if (query.all) {
+    params.set('all', '1')
   }
   if (query.sort_by) {
     params.set('sort_by', query.sort_by)

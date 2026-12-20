@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { getHelpFaqs } from '@/api'
+import { getHelpFaqs, getStaticDocs, openStaticDocPdf } from '@/api'
 import type { FaqArticle } from '@/api'
 import {
   BasicIdea,
@@ -15,6 +15,7 @@ import {
 } from '@/components/help'
 import type { HelpTopicId } from '@/components/help'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
+import { AppButton } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { APP_PATHS, useAppPath } from '@/routing'
 
@@ -41,6 +42,7 @@ export default function HelpPage() {
   const [query, setQuery] = useState('')
   const [topicId, setTopicId] = useState<HelpTopicId | null>(null)
   const [openFaq, setOpenFaq] = useState<FaqArticle | null>(null)
+  const [overviewId, setOverviewId] = useState<number | null>(null)
 
   useEffect(() => {
     document.title = `${t('pages.help', 'Help & FAQ')} | MERKURflow`
@@ -51,6 +53,19 @@ export default function HelpPage() {
 
   useEffect(() => {
     let cancelled = false
+    void getStaticDocs()
+      .then((docs) => {
+        if (cancelled) {
+          return
+        }
+        const overview = docs.find((doc) => /overview/i.test(doc.title) || /overview/i.test(doc.file ?? ''))
+        setOverviewId(overview?.id ?? null)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOverviewId(null)
+        }
+      })
     void getHelpFaqs()
       .then((result) => {
         if (cancelled) {
@@ -119,6 +134,7 @@ export default function HelpPage() {
               {t('pages.helpBrand', 'MERKURflow Help')}
             </Typography>
             <Typography
+              id="help-top"
               component="h1"
               sx={{ fontWeight: 800, fontSize: { xs: 28, md: 40 }, color: 'secondary.main', lineHeight: 1.15, mb: 1 }}
             >
@@ -127,6 +143,21 @@ export default function HelpPage() {
             <Typography sx={{ color: 'text.secondary', fontSize: 16 }}>
               {t('pages.helpSubtitle', 'Search for an answer or browse one of the main help topics.')}
             </Typography>
+            {overviewId ? (
+              <AppButton sx={{ mt: 2 }} variant="outlined" onClick={() => void openStaticDocPdf(overviewId)}>
+                MERKURflow Overview
+              </AppButton>
+            ) : null}
+            <Box sx={{ textAlign: 'left', maxWidth: 720, mx: 'auto', mt: 3 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: 20, color: 'secondary.main', mb: 1 }}>
+                MERKURflow Basics
+              </Typography>
+              <Box component="ol" sx={{ pl: 3, m: 0, color: 'text.secondary' }}>
+                <li>Whenever we commit to something, it is in MERKURflow.</li>
+                <li>Whenever something is in MERKURflow, we commit to it.</li>
+                <li>Our knowledge evolves. Things may change, and that is a good thing. MERKURflow helps us keep track.</li>
+              </Box>
+            </Box>
           </Box>
 
           {failed ? (

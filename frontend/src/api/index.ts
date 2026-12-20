@@ -44,9 +44,13 @@ export type {
 export { getReportsCatalog } from './reportsCatalog'
 export type { ReportsCatalog, ReportsCatalogGroup, ReportsCatalogReport } from './reportsCatalog'
 export {
+  bdAssetFilePath,
   createBdMarket,
   createBdSegment,
+  getBdAssets,
+  getBdHistory,
   getBusinessDevelopment,
+  uploadBdAsset,
   updateBdMarket,
   updateBdSegment,
 } from './businessDevelopment'
@@ -121,6 +125,7 @@ export {
   getProductGamesDocsPackage,
   getProductGamesList,
   getProductPanorama,
+  getProductPanoramaResolve,
   getReleaseInformationSheet,
 } from './products'
 export type {
@@ -144,7 +149,7 @@ export type {
 } from './products'
 export { getHelpFaqs } from './faqs'
 export type { FaqArticle, FaqEditor } from './faqs'
-export { getRoadmap } from './roadmap'
+export { getRoadmap, getRoadmapAnalystData } from './roadmap'
 export {
   addSihRoadmapComment,
   addSihRoadmapEditor,
@@ -196,6 +201,7 @@ export {
   deleteCommunityPost,
   getCommunityComments,
   getCommunityLikes,
+  getCommunityPost,
   getCommunityPosts,
   getMentionablePeople,
   toggleCommunityBookmark,

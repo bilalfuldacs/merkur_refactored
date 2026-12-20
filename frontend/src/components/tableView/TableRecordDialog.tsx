@@ -66,6 +66,7 @@ export function TableRecordDialog({
   recordId,
   creating = false,
   initialValues,
+  startOnCommunity = false,
   onClose,
   onSaved,
   onCreated,
@@ -83,6 +84,7 @@ export function TableRecordDialog({
   onCreated?: (id: number) => void
   onDeleted?: () => void
   onOpenRelated?: (table: string, id: number) => void
+  startOnCommunity?: boolean
 }) {
   const { t } = useI18n()
   const [record, setRecord] = useState<TableRow | null>(null)
@@ -142,7 +144,7 @@ export function TableRecordDialog({
     setTab('item')
     setDuplicateMode(false)
     setConfirmDelete(false)
-    setCommunityOpen(false)
+    setCommunityOpen(startOnCommunity)
     setCommunityCount(0)
     setHistory(null)
     setHistoryError(null)
@@ -221,7 +223,7 @@ export function TableRecordDialog({
     return () => {
       cancelled = true
     }
-  }, [creating, creatingBlank, open, preset, recordId, schema.canEdit, schema.columns, table])
+  }, [creating, creatingBlank, open, preset, recordId, schema.canEdit, schema.columns, startOnCommunity, table])
 
   // Persist create-form draft while typing — only for this table, and only after hydrate.
   useEffect(() => {

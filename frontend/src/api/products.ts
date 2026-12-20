@@ -126,6 +126,11 @@ export function getProductPanorama(scope: ProductScope): Promise<ProductPanorama
   return apiRequest<ProductPanoramaResponse>(`/products/panorama?${params}`)
 }
 
+export function getProductPanoramaResolve(table: string, id: number): Promise<{ version_ID: number; scope: ProductScope }> {
+  const params = new URLSearchParams({ t: table, ID: String(id) })
+  return apiRequest<{ version_ID: number; scope: ProductScope }>(`/products/panorama/resolve?${params}`)
+}
+
 export type ProductGamesListGame = {
   ID: number
   name: string

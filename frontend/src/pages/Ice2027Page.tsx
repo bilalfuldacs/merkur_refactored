@@ -7,6 +7,8 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError, getStoredUser } from '@/api'
@@ -122,11 +124,20 @@ function CoveredBoard({
   const scoutedCount = built.reduce((sum, folder) => sum + folder.games.length, 0)
 
   function addProduct(folder: CoveredFolder) {
+    const owns = teamId > 0 && folder.team_ID === teamId
     if (folder.ID < 1) {
-      onOpen(ice2027OpenQuestionnairePath(eventSlug))
+      onOpen(ice2027OpenQuestionnairePath(eventSlug, { add: true, competitor: folder.name }))
       return
     }
-    onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { fill: true }))
+    if (owns) {
+      onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { add: true }))
+      return
+    }
+    if (folder.team_ID > 0) {
+      onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { fill: true, add: true }))
+      return
+    }
+    onOpen(ice2027OpenQuestionnairePath(eventSlug, { add: true, competitor: folder.name }))
   }
 
   function continueDraft(draft: CoveredFolder['folderDrafts'][number]) {
@@ -149,6 +160,12 @@ function CoveredBoard({
 
   return (
     <Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
+        <AppButton onClick={() => onOpen(ice2027OpenQuestionnairePath(eventSlug, { add: true }))}>Add product</AppButton>
+        <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>
+          Choose the competitor first, and type the name if it is not listed.
+        </Typography>
+      </Box>
       <TextField
         fullWidth
         size="small"
@@ -186,9 +203,10 @@ function CoveredBoard({
                   <FolderOutlinedIcon fontSize="small" />
                   <Typography sx={{ fontWeight: 800 }}>{folder.name}</Typography>
                   <Chip size="small" label={`${folder.games.length} scouted`} />
+                  {teamId > 0 && folder.team_ID === teamId ? <Chip size="small" color="primary" label="Your team" /> : null}
                 </Box>
                 <AppButton size="small" onClick={() => addProduct(folder)}>
-                  Add product
+                  Add
                 </AppButton>
               </Box>
               {open ? (
@@ -214,6 +232,7 @@ function CoveredBoard({
                     }
                     const owns = teamId > 0 && folder.team_ID === teamId
                     const canEdit = owns || game.filled_by.includes(userId)
+                    const edit = game.game_ID > 0 ? String(game.game_ID) : game.name
                     return (
                       <Box key={`${game.game_ID}:${game.name}`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, py: 0.5 }}>
                         <Typography sx={{ fontWeight: 700 }}>{game.name}</Typography>
@@ -223,8 +242,27 @@ function CoveredBoard({
                             <AppButton size="small" variant="outlined" onClick={() => editGame(folder, game)}>
                               Edit
                             </AppButton>
-                          ) : null}
-                          <AppButton size="small" variant="outlined" onClick={() => onOpen(ice2027EvaluationPath(folder.ID, eventSlug))}>
+                          ) : (
+                            <AppButton
+                              size="small"
+                              variant="outlined"
+                              onClick={() => onOpen(ice2027QuestionnairePath(folder.ID, eventSlug, { edit, view: true }))}
+                            >
+                              View
+                            </AppButton>
+                          )}
+                          <AppButton
+                            size="small"
+                            variant="outlined"
+                            onClick={() =>
+                              onOpen(
+                                ice2027EvaluationPath(folder.ID, eventSlug, {
+                                  gameId: game.game_ID > 0 ? game.game_ID : undefined,
+                                  gameName: game.game_ID > 0 ? undefined : game.name,
+                                }),
+                              )
+                            }
+                          >
                             Evaluation
                           </AppButton>
                         </Box>
@@ -249,6 +287,8 @@ export default function Ice2027Page() {
   const fillRequested = useMemo(() => fillFromSearch(search), [search])
   const resumeDraftKey = useMemo(() => queryValue(search, 'draft'), [search])
   const resumeEdit = useMemo(() => queryValue(search, 'edit'), [search])
+  const resumeAdd = useMemo(() => queryValue(search, 'add') === '1', [search])
+  const preferredCompetitor = useMemo(() => queryValue(search, 'competitor'), [search])
   const listTab = useMemo(() => listTabFromSearch(search), [search])
   const eventSlug = useMemo(() => eventSlugFromSearch(search), [search])
   const [bootstrap, setBootstrap] = useState<IceBootstrap | null>(null)
@@ -270,6 +310,9 @@ export default function Ice2027Page() {
   const [mechanicsOptions, setMechanicsOptions] = useState<Record<string, string> | undefined>()
   const [mechanicsHelp, setMechanicsHelp] = useState<Record<string, string> | undefined>()
   const [helping, setHelping] = useState(false)
+  const [canEdit, setCanEdit] = useState(true)
+  const [editScope, setEditScope] = useState<'all' | 'own' | 'none'>('all')
+  const [mineCompetitor, setMineCompetitor] = useState('')
 
   const loadHub = useCallback(async () => {
     if (!eventSlug) {
@@ -343,6 +386,8 @@ export default function Ice2027Page() {
         setHistory(result.data.history ?? [])
         setOpenMode(Boolean(result.data.open || extraOpen || !competitorId))
         setHelping(Boolean(result.data.helping))
+        setCanEdit(result.data.can_edit !== false)
+        setEditScope(result.data.edit_scope ?? 'all')
         setForceNewProduct(Boolean(result.data.force_new_product))
         setAllCompetitors(result.data.all_competitors ?? bootstrap?.all_competitors ?? [])
         setThemeWorlds(result.data.theme_worlds ?? bootstrap?.theme_worlds ?? [])
@@ -370,6 +415,8 @@ export default function Ice2027Page() {
           setHistory(refreshed.data.history ?? [])
           setOpenMode(Boolean(refreshed.data.open || extraOpen || !competitorId))
           setHelping(Boolean(refreshed.data.helping))
+          setCanEdit(refreshed.data.can_edit !== false)
+          setEditScope(refreshed.data.edit_scope ?? 'all')
           setForceNewProduct(Boolean(refreshed.data.force_new_product))
           setAllCompetitors(refreshed.data.all_competitors ?? bootstrap?.all_competitors ?? [])
           setThemeWorlds(refreshed.data.theme_worlds ?? bootstrap?.theme_worlds ?? [])
@@ -428,6 +475,8 @@ export default function Ice2027Page() {
       setHistory(loaded.data.history ?? [])
       setOpenMode(Boolean(loaded.data.open || useOpen))
       setHelping(Boolean(loaded.data.helping))
+      setCanEdit(loaded.data.can_edit !== false)
+      setEditScope(loaded.data.edit_scope ?? 'all')
       setForceNewProduct(Boolean(loaded.data.force_new_product))
       setAllCompetitors(loaded.data.all_competitors ?? [])
       setThemeWorlds(loaded.data.theme_worlds ?? [])
@@ -529,6 +578,7 @@ export default function Ice2027Page() {
               current="questionnaire"
               attendant={me.attendant}
               admin={me.admin}
+              scout={me.scout}
               showTasks={Boolean(competitorId)}
             />
           ) : null}
@@ -627,9 +677,23 @@ export default function Ice2027Page() {
               ) : null}
               {bootstrap.competitors.length === 0 && !hasOutsideRows ? (
                 <Alert severity="info">No competitors are assigned to your team yet.</Alert>
-              ) : bootstrap.competitors.length > 0 ? (
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: '1fr 1fr 1fr' }, gap: 2 }}>
-                  {bootstrap.competitors.map((item) => {
+              ) : (
+                <Tabs
+                  value={mineCompetitor || (bootstrap.competitors[0] ? String(bootstrap.competitors[0].ID) : 'any')}
+                  onChange={(_event, value: string) => setMineCompetitor(value)}
+                  variant="scrollable"
+                  scrollButtons="auto"
+                  sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
+                >
+                  {bootstrap.competitors.map((item) => (
+                    <Tab key={item.ID} value={String(item.ID)} label={item.name} />
+                  ))}
+                  <Tab value="any" label="Any competitor" />
+                </Tabs>
+              )}
+              {(mineCompetitor || (bootstrap.competitors[0] ? String(bootstrap.competitors[0].ID) : 'any')) !== 'any' && bootstrap.competitors.length > 0 ? (
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 2 }}>
+                  {bootstrap.competitors.filter((item) => String(item.ID) === (mineCompetitor || String(bootstrap.competitors[0]?.ID ?? ''))).map((item) => {
                     const qKind = item.questionnaire_done ? 'done' : item.questionnaire_started ? 'started' : 'todo'
                     const qLabel = item.questionnaire_done ? t('ice.done', 'Done') : item.questionnaire_started ? t('ice.started', 'Started') : t('ice.notStarted', 'Not started')
                     const qButton = item.questionnaire_done ? t('common.edit', 'Edit') : item.questionnaire_started ? t('ice.continue', 'Continue') : t('ice.begin', 'Start')
@@ -671,6 +735,11 @@ export default function Ice2027Page() {
                             {qButton}
                           </AppButton>
                         </Box>
+                        {(coveredFolders.find((folder) => folder.ID === item.ID)?.games ?? []).map((game) => (
+                          <Typography key={`${item.ID}:${game.game_ID}:${game.name}`} sx={{ fontWeight: 700, pt: 1.5 }}>
+                            {game.name}
+                          </Typography>
+                        ))}
                         {(assignedDraftCards.find((card) => card.ID === item.ID)?.drafts ?? []).map((draft) => (
                           <Box key={draft.draft_key} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
                             <Box>
@@ -691,7 +760,7 @@ export default function Ice2027Page() {
             </>
           ) : null}
 
-          {showingList && listTab === 'mine' && bootstrap && me?.attendant && me.scout && (bootstrap.competitors.length > 0 || hasOutsideRows) ? (
+          {showingList && listTab === 'mine' && bootstrap && me?.attendant && me.scout && (mineCompetitor === 'any' || (bootstrap.competitors.length === 0 && hasOutsideRows)) ? (
             <Paper
               elevation={0}
               sx={{
@@ -848,9 +917,14 @@ export default function Ice2027Page() {
                 mechanicsOptions={mechanicsOptions}
                 mechanicsHelp={mechanicsHelp}
                 openMode={openMode}
+                canEdit={canEdit}
+                editScope={editScope}
+                userId={userId}
                 forceNewProduct={forceNewProduct}
                 resumeDraftKey={resumeDraftKey}
                 resumeEdit={resumeEdit}
+                resumeAdd={resumeAdd}
+                preferredCompetitor={preferredCompetitor}
                 onChange={setProducts}
                 onDraftsChange={setDrafts}
                 onPersist={(next) => save(next, true)}

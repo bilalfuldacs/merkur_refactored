@@ -306,7 +306,9 @@ export default function InstallationsReportPage() {
                     color="secondary"
                     onClick={() =>
                       navigate(
-                        `${tableBrowsePath('availabilities')}?new=1`,
+                        versionId
+                          ? `${tableBrowsePath('availabilities')}?new=1&ppf=version_ID&ppv=${versionId}`
+                          : `${tableBrowsePath('availabilities')}?new=1`,
                       )
                     }
                   >

@@ -15,7 +15,16 @@ import { ApiError } from '@/api'
 import type { FeedbackInput, FeedbackType } from '@/api'
 import { AppButton, AppTextField } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { DESCRIPTION_MAX, FEEDBACK_AREAS, FEEDBACK_TYPES, feedbackAreaLabel, feedbackTypeLabel } from './constants'
+import {
+  DESCRIPTION_MAX,
+  FEEDBACK_AREAS,
+  FEEDBACK_DEPARTMENTS,
+  FEEDBACK_PRIORITIES,
+  FEEDBACK_TYPES,
+  IMPACT_MAX,
+  feedbackAreaLabel,
+  feedbackTypeLabel,
+} from './constants'
 
 const STEPS = ['stepType', 'stepDetails', 'stepReview'] as const
 
@@ -24,6 +33,9 @@ type Draft = {
   subject: string
   area: string
   description: string
+  department: string
+  expectedImpact: string
+  priority: string
   screenshot: File | null
 }
 
@@ -32,6 +44,9 @@ const emptyDraft: Draft = {
   subject: '',
   area: 'General',
   description: '',
+  department: 'Other',
+  expectedImpact: '',
+  priority: 'medium',
   screenshot: null,
 }
 
@@ -109,6 +124,9 @@ export function SubmitFeedbackDialog({
         subject: draft.subject.trim(),
         description: draft.description.trim(),
         related_area: draft.area,
+        department: draft.department,
+        expected_impact: draft.expectedImpact.trim(),
+        priority: draft.priority,
         screenshot: draft.screenshot,
       })
     } catch (caught) {
@@ -263,9 +281,33 @@ export function SubmitFeedbackDialog({
                   </MenuItem>
                 ))}
               </AppTextField>
+              <AppTextField
+                select
+                label={t('feedback.department', 'Department')}
+                value={draft.department}
+                onChange={(event) => setDraft((current) => ({ ...current, department: event.target.value }))}
+              >
+                {FEEDBACK_DEPARTMENTS.map((department) => (
+                  <MenuItem key={department} value={department}>
+                    {department}
+                  </MenuItem>
+                ))}
+              </AppTextField>
+              <AppTextField
+                select
+                label={t('feedback.priority', 'Priority')}
+                value={draft.priority}
+                onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value }))}
+              >
+                {FEEDBACK_PRIORITIES.map((priority) => (
+                  <MenuItem key={priority.id} value={priority.id}>
+                    {priority.label}
+                  </MenuItem>
+                ))}
+              </AppTextField>
               <Box>
                 <Typography component="label" htmlFor="feedback-screenshot" sx={{ display: 'block', fontSize: 12, fontWeight: 700, mb: 0.75 }}>
-                  {t('feedback.screenshotOptional', 'Screenshot (optional)')}
+                  {t('feedback.attachmentOptional', 'Attachment (optional)')}
                 </Typography>
                 <Box
                   component="label"
@@ -290,13 +332,13 @@ export function SubmitFeedbackDialog({
                   component="input"
                   id="feedback-screenshot"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt"
                   onChange={(event) =>
                     setDraft((current) => ({ ...current, screenshot: event.currentTarget.files?.[0] ?? null }))
                   }
                   sx={{ display: 'none' }}
                 />
-                <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{t('feedback.screenshotHint', 'PNG or JPG, up to 2 MB.')}</Typography>
+                <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{t('feedback.attachmentHint', 'Max 5 MB. PDF, Office docs, or images preferred.')}</Typography>
               </Box>
             </Box>
             <AppTextField
@@ -313,6 +355,17 @@ export function SubmitFeedbackDialog({
               error={Boolean(fieldErrors.description)}
               multiline
               minRows={5}
+              sx={{ mb: 2 }}
+            />
+            <AppTextField
+              label={t('feedback.expectedImpact', 'Expected impact')}
+              value={draft.expectedImpact}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, expectedImpact: event.target.value.slice(0, IMPACT_MAX) }))
+              }
+              helperText={t('feedback.characters', '{count} / {max} characters', { count: draft.expectedImpact.length, max: IMPACT_MAX })}
+              multiline
+              minRows={3}
             />
           </Box>
         ) : null}
@@ -327,8 +380,11 @@ export function SubmitFeedbackDialog({
               <ReviewRow label={t('feedback.type', 'Type')} value={feedbackTypeLabel(t, draft.type)} />
               <ReviewRow label={t('feedback.title', 'Title')} value={draft.subject.trim()} />
               <ReviewRow label={t('feedback.area', 'Area')} value={feedbackAreaLabel(t, draft.area)} />
+              <ReviewRow label={t('feedback.department', 'Department')} value={draft.department} />
+              <ReviewRow label={t('feedback.priority', 'Priority')} value={FEEDBACK_PRIORITIES.find((item) => item.id === draft.priority)?.label ?? draft.priority} />
               <ReviewRow label={t('feedback.description', 'Description')} value={draft.description.trim()} />
-              {draft.screenshot ? <ReviewRow label={t('feedback.screenshot', 'Screenshot')} value={draft.screenshot.name} /> : null}
+              {draft.expectedImpact.trim() ? <ReviewRow label={t('feedback.expectedImpact', 'Expected impact')} value={draft.expectedImpact.trim()} /> : null}
+              {draft.screenshot ? <ReviewRow label={t('feedback.attachment', 'Attachment')} value={draft.screenshot.name} /> : null}
             </Box>
           </Box>
         ) : null}

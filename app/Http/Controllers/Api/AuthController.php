@@ -75,7 +75,12 @@ class AuthController extends Controller
 
     public function profile(Request $request): JsonResponse
     {
-        $user = $request->user()->load('role');
+        $viewer = $request->user();
+        $personId = $request->integer('p');
+        $user = $personId > 0
+            ? User::query()->where('active', 1)->whereKey($personId)->firstOrFail()->load('role')
+            : $viewer->load('role');
+        $own = (int) $user->ID === (int) $viewer->ID;
 
         $stakes = $user->jurisdictionStakes()
             ->with('jurisdiction')
@@ -90,20 +95,44 @@ class AuthController extends Controller
                 'as_deputy' => (bool) $stake->as_deputy,
             ]);
 
-        $logins = $user->logins()
-            ->orderByDesc('when')
-            ->limit(10)
-            ->get(['when', 'IP', 'agent'])
-            ->map(fn ($login) => [
-                'when' => $login->when?->utc()->format('Y-m-d H:i:s'),
-                'IP' => $login->IP,
-                'agent' => $login->agent,
-            ]);
+        $logins = $own
+            ? $user->logins()
+                ->orderByDesc('when')
+                ->limit(10)
+                ->get(['when', 'IP', 'agent'])
+                ->map(fn ($login) => [
+                    'when' => $login->when?->utc()->format('Y-m-d H:i:s'),
+                    'IP' => $login->IP,
+                    'agent' => $login->agent,
+                ])
+            : [];
+
+        $payload = (new UserResource($user))->resolve($request);
+        if (! $own && filled($user->avatar)) {
+            $payload['avatar_url'] = '/users/'.$user->ID.'/avatar?v='.rawurlencode((string) $user->avatar);
+        }
 
         return response()->json([
-            'user' => (new UserResource($user))->resolve($request),
+            'user' => $payload,
             'stakes' => $stakes,
             'logins' => $logins,
+            'own' => $own,
+        ]);
+    }
+
+    public function userAvatar(Request $request, User $user): BinaryFileResponse|JsonResponse
+    {
+        if (! filled($user->avatar)) {
+            return response()->json(['message' => 'No profile picture uploaded.'], 404);
+        }
+
+        $path = Storage::disk('local')->path('avatars/'.$user->avatar);
+        if (! is_file($path)) {
+            return response()->json(['message' => 'No profile picture uploaded.'], 404);
+        }
+
+        return response()->file($path, [
+            'Cache-Control' => 'private, max-age=3600',
         ]);
     }
 

@@ -149,8 +149,11 @@ function StakeChips({
 
 export default function ProfilePage() {
   const { t } = useI18n()
-  const { navigate } = useAppPath()
+  const { navigate, search } = useAppPath()
   const { user, signOut, applyUser } = useAuth()
+  const personId = Number(new URLSearchParams(search).get('p'))
+  const viewingOther = Number.isInteger(personId) && personId > 0
+  const [ownProfile, setOwnProfile] = useState(!viewingOther)
   const [profileUser, setProfileUser] = useState<AuthUser | null>(user)
   const [stakes, setStakes] = useState<ProfileStake[]>([])
   const [logins, setLogins] = useState<ProfileLogin[]>([])
@@ -185,23 +188,37 @@ export default function ProfilePage() {
     [applyUser],
   )
 
+  const firstname = profileUser?.firstname?.trim() ?? ''
+
   useEffect(() => {
-    document.title = `${t('pages.profile', 'My Profile')} | MERKURflow`
+    document.title = `${ownProfile ? t('pages.profile', 'My Profile') : `${firstname || 'User'}'s Profile`} | MERKURflow`
     return () => {
       document.title = 'MERKURflow'
     }
-  }, [t])
+  }, [t, ownProfile, firstname])
 
   useEffect(() => {
     let cancelled = false
-    void getMyProfile()
+    setLoaded(false)
+    setFailed(false)
+    void getMyProfile(viewingOther ? personId : undefined)
       .then((payload) => {
         if (cancelled) {
           return
         }
-        applyProfileUser(payload.user)
+        const own = payload.own !== false
+        setOwnProfile(own)
+        if (own) {
+          applyProfileUser(payload.user)
+        } else {
+          setProfileUser(payload.user)
+          setJobtitle(payload.user.jobtitle ?? '')
+          setSavedJobtitle(payload.user.jobtitle ?? '')
+          setBcolor(toColorInput(payload.user.bcolor, '#424242'))
+          setColor(toColorInput(payload.user.color, '#ffffff'))
+        }
         setStakes(payload.stakes)
-        setLogins(payload.logins)
+        setLogins(own ? payload.logins : [])
         setLoaded(true)
       })
       .catch(() => {
@@ -213,9 +230,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true
     }
-  }, [applyProfileUser])
-
-  const firstname = profileUser?.firstname?.trim() ?? ''
+  }, [applyProfileUser, personId, viewingOther])
   const role = profileUser?.role
   const needsSubscriptions = Boolean(role?.needs_subscriptions)
   const canUseTlpRed = Boolean(role?.['may_use_tlp-red'])
@@ -330,7 +345,7 @@ export default function ProfilePage() {
             <Box component="span" color="text.secondary">
               /
             </Box>
-            <Box component="span">{t('pages.profile', 'My Profile')}</Box>
+            <Box component="span">{ownProfile ? t('pages.profile', 'My Profile') : `${firstname || 'User'}'s Profile`}</Box>
           </Box>
 
           <Typography
@@ -338,7 +353,7 @@ export default function ProfilePage() {
             sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: { xs: 24, md: 30 }, lineHeight: 1.15, mb: 2 }}
           >
             <PersonOutlinedIcon sx={{ color: 'merkur.pink', fontSize: 28 }} />
-            {t('pages.profile', 'My Profile')}
+            {ownProfile ? t('pages.profile', 'My Profile') : `${firstname || 'User'}'s Profile`}
           </Typography>
 
           {failed ? (
@@ -379,10 +394,11 @@ export default function ProfilePage() {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <ColorField id="avatar-background" label={t('profile.background', 'Background')} value={bcolor} onChange={setBcolor} />
+                  {ownProfile ? <ColorField id="avatar-background" label={t('profile.background', 'Background')} value={bcolor} onChange={setBcolor} /> : null}
                   <UserAvatar user={previewUser} size="xl" decolorize={Boolean(profileUser?.decolorize_avatars)} />
-                  <ColorField id="avatar-foreground" label={t('profile.foreground', 'Foreground')} value={color} onChange={setColor} />
+                  {ownProfile ? <ColorField id="avatar-foreground" label={t('profile.foreground', 'Foreground')} value={color} onChange={setColor} /> : null}
                 </Box>
+                {ownProfile ? (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'center' }}>
                   <input
                     ref={avatarInputRef}
@@ -425,12 +441,15 @@ export default function ProfilePage() {
                     {savingColors ? t('common.saving', 'Saving…') : t('profile.setColors', 'Set My Colors')}
                   </AppButton>
                 </Box>
+                ) : null}
               </Box>
+              {ownProfile ? (
               <Typography sx={{ mt: 3, mb: 3, fontSize: 18 }}>
                 {t('profile.intro', 'This is your MERKURflow Profile. {own} Show Your Colors—your profile information will be visible in all Community features. Also, remember to keep your Job Title up-to-date… then everybody will know what you are up to. 🙂', {
                   own: t('profile.own', 'Make it your own!'),
                 })}
               </Typography>
+              ) : null}
 
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, mb: 2 }}>
                 <AppTextField label={t('profile.firstName', 'First Name')} value={profileUser?.firstname ?? ''} slotProps={{ input: { readOnly: true } }} />
@@ -441,7 +460,9 @@ export default function ProfilePage() {
                   label={t('profile.myJob', 'My Job')}
                   value={jobtitle}
                   onChange={(event) => setJobtitle(event.target.value)}
+                  slotProps={{ input: { readOnly: !ownProfile } }}
                 />
+                {ownProfile ? (
                 <AppButton
                   size="small"
                   disabled={!jobDirty || savingJob}
@@ -451,6 +472,7 @@ export default function ProfilePage() {
                 >
                   {savingJob ? t('common.saving', 'Saving…') : t('profile.setJob', 'Set My Job')}
                 </AppButton>
+                ) : null}
               </Box>
               <AppTextField
                 label={t('profile.email', 'E-Mail Address')}
@@ -460,6 +482,8 @@ export default function ProfilePage() {
                 sx={{ mb: 4 }}
               />
 
+              {ownProfile ? (
+              <>
               <Typography
                 component="h2"
                 sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: 22, mb: 1 }}
@@ -557,6 +581,8 @@ export default function ProfilePage() {
                   </Box>
                 </Box>
               </Box>
+              </>
+              ) : null}
 
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3, mb: 3 }}>
                 <Box>
@@ -652,6 +678,8 @@ export default function ProfilePage() {
                 </Box>
               </Box>
 
+              {ownProfile ? (
+              <>
               <Typography
                 component="h2"
                 sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: 22, mt: 2, mb: 1 }}
@@ -696,6 +724,8 @@ export default function ProfilePage() {
                   </TableBody>
                 </Table>
               </Box>
+              </>
+              ) : null}
             </>
           )}
         </Box>

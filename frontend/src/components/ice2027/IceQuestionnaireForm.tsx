@@ -124,11 +124,13 @@ const emptyDraft = (): IceScoutProduct => ({
   bonus_enhancements_other: '',
   mechanics_description: '',
   key_takeaways: '',
+  key_takeaways_next: '',
   bets: [],
   bet_other: '',
   denomination_currency: 'USD',
   denominations: [],
   denomination_other: '',
+  denomination_na: false,
   progressive_reset: '',
   played_at: 'show',
   field_market: '',
@@ -514,7 +516,7 @@ function StandardFields({
           />
         </Box>
         <Box sx={{ mb: 1 }}>
-          <Typography sx={{ mb: 0.5, fontSize: 14 }}>Key Takeaways & Market Opportunities</Typography>
+          <Typography sx={{ mb: 0.5, fontSize: 14 }}>What impressed you the most?</Typography>
           <AppTextField
             multiline
             minRows={3}
@@ -523,6 +525,18 @@ function StandardFields({
             sx={mobileFieldSx}
             value={product.key_takeaways ?? ''}
             onChange={(event) => onChange({ ...product, key_takeaways: event.target.value })}
+          />
+        </Box>
+        <Box sx={{ mb: 1 }}>
+          <Typography sx={{ mb: 0.5, fontSize: 14 }}>What would you like to see implemented into our games?</Typography>
+          <AppTextField
+            multiline
+            minRows={3}
+            size="small"
+            fullWidth
+            sx={mobileFieldSx}
+            value={product.key_takeaways_next ?? ''}
+            onChange={(event) => onChange({ ...product, key_takeaways_next: event.target.value })}
           />
         </Box>
       </FormGroup>
@@ -664,6 +678,24 @@ function StandardFields({
               )
             })}
           </Box>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={Boolean(product.denomination_na)}
+                onChange={(event) =>
+                  onChange({
+                    ...product,
+                    denomination_na: event.target.checked,
+                    denominations: event.target.checked ? [] : product.denominations,
+                    denomination_other: event.target.checked ? '' : product.denomination_other,
+                    denomination: event.target.checked ? 'N/A' : product.denomination,
+                  })
+                }
+              />
+            }
+            label="N/A — the steps cannot be identified"
+          />
           <Box sx={{ my: 1 }}>
             <Typography sx={{ mb: 0.5, fontSize: 14 }}>Other denomination</Typography>
             <AppTextField
@@ -874,19 +906,34 @@ function PlayedAtFields({
             <FieldLabel required>Market</FieldLabel>
             {locations.length > 0 ? (
               <Autocomplete
+                freeSolo
                 options={locations}
-                value={market}
-                onChange={(_, option) =>
+                value={market ?? (product.field_market ? product.field_market : null)}
+                onChange={(_, option) => {
+                  if (option && typeof option !== 'string') {
+                    onChange({
+                      field_market: option.name,
+                      field_market_id: option.id,
+                      field_venue: '',
+                      field_venue_id: '',
+                    })
+                    return
+                  }
                   onChange({
-                    field_market: option?.name ?? '',
-                    field_market_id: option?.id ?? '',
+                    field_market: option ?? '',
+                    field_market_id: '',
                     field_venue: '',
                     field_venue_id: '',
                   })
-                }
-                getOptionLabel={(option) => option.name}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                renderInput={(params) => <AppTextField {...params} size="small" sx={mobileFieldSx} placeholder="Search markets…" />}
+                }}
+                onInputChange={(_, value, reason) => {
+                  if (reason === 'input') {
+                    onChange({ field_market: value, field_market_id: '' })
+                  }
+                }}
+                getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
+                isOptionEqualToValue={(option, value) => (typeof value === 'string' ? option.name === value : option.id === value.id)}
+                renderInput={(params) => <AppTextField {...params} size="small" sx={mobileFieldSx} placeholder="Search markets, or type a name" />}
               />
             ) : (
               <AppTextField
@@ -1221,7 +1268,10 @@ function draftIssues(
     if (item.played_at === 'field') {
       const hasBet = selectedBets(item.bets).length > 0 || String(item.bet_other ?? '').trim() !== ''
       const hasDenom =
-        (item.denominations ?? []).length > 0 || String(item.denomination_other ?? '').trim() !== '' || String(item.denomination ?? '').trim() !== ''
+        Boolean(item.denomination_na) ||
+        (item.denominations ?? []).length > 0 ||
+        String(item.denomination_other ?? '').trim() !== '' ||
+        String(item.denomination ?? '').trim() !== ''
       if (!hasBet) {
         warn('bets', 'Enter at least one bet for a live casino play, or type it under Other bet.')
       }
@@ -1293,9 +1343,14 @@ export function IceQuestionnaireForm({
   mechanicsOptions,
   mechanicsHelp,
   openMode = false,
+  canEdit = true,
+  editScope = 'all',
+  userId = 0,
   forceNewProduct = false,
   resumeDraftKey = '',
   resumeEdit = '',
+  resumeAdd = false,
+  preferredCompetitor = '',
   onChange,
   onPersist,
   onDraftsChange,
@@ -1316,11 +1371,19 @@ export function IceQuestionnaireForm({
   mechanicsOptions?: Record<string, string>
   mechanicsHelp?: Record<string, string>
   openMode?: boolean
+  /** False when this person can rate the game but cannot change the product. */
+  canEdit?: boolean
+  editScope?: 'all' | 'own' | 'none'
+  userId?: number
   forceNewProduct?: boolean
   /** Open this unfinished draft once, from My questionnaires or Competitors data. */
   resumeDraftKey?: string
   /** Open this saved game once. A number is a catalog game id; otherwise a game name. */
   resumeEdit?: string
+  /** Open the Add product dialog once, from Competitors data. */
+  resumeAdd?: boolean
+  /** Prefill the competitor name when Add product opens an any-competitor questionnaire. */
+  preferredCompetitor?: string
   onChange: (next: IceQuestionnaireProducts) => void
   onPersist?: (next: IceQuestionnaireProducts) => Promise<void>
   onDraftsChange?: (next: IceScoutProduct[]) => void
@@ -1472,13 +1535,14 @@ export function IceQuestionnaireForm({
     setOpen(true)
   }
 
-  function discardServerDraft(item: IceScoutProduct) {
-    const key = item.draft_key
-    if (!key || !window.confirm('Discard this draft? The questionnaire is not changed.')) {
-      return
+  function locksProduct(item: IceScoutProduct): boolean {
+    if (!canEdit || editScope === 'none') {
+      return true
     }
-    onDraftsChange?.(drafts.filter((entry) => entry.draft_key !== key))
-    void deleteIceDraft(competitorId, key).catch(() => undefined)
+    if (editScope === 'own') {
+      return Number(item.filled_by ?? 0) !== userId
+    }
+    return false
   }
 
   const usedIds = (except: number | null) => {
@@ -1509,7 +1573,11 @@ export function IceQuestionnaireForm({
 
   function openAdd() {
     clearPendingPhotos()
-    setDraft({ ...emptyDraft(), is_new_product: forceNewProduct })
+    setDraft({
+      ...emptyDraft(),
+      is_new_product: forceNewProduct,
+      competitor_name: preferredCompetitor || '',
+    })
     setEditingIndex(null)
     setErrors([])
     setShowWarnings(false)
@@ -1526,6 +1594,17 @@ export function IceQuestionnaireForm({
     setModalDirty(false)
     setOpen(true)
   }
+
+  useEffect(() => {
+    if (!resumeAdd || resumeDraftKey || resumeEdit || resumedTokenRef.current === 'add') {
+      return
+    }
+    if (!canEdit || editScope !== 'all') {
+      return
+    }
+    resumedTokenRef.current = 'add'
+    openAdd()
+  }, [resumeAdd, resumeDraftKey, resumeEdit, canEdit, editScope, preferredCompetitor])
 
   useEffect(() => {
     const token = resumeDraftKey ? `draft:${resumeDraftKey}` : resumeEdit ? `edit:${resumeEdit}` : ''
@@ -1587,6 +1666,13 @@ export function IceQuestionnaireForm({
     out.bonus_enhancements = item.bonus_enhancements ?? []
     out.bonus_enhancements_other = String(item.bonus_enhancements_other ?? '').trim()
     out.key_takeaways = String(item.key_takeaways ?? '').trim()
+    out.key_takeaways_next = String(item.key_takeaways_next ?? '').trim()
+    out.denomination_na = Boolean(item.denomination_na)
+    if (out.denomination_na) {
+      out.denominations = []
+      out.denomination_other = ''
+      out.denomination = 'N/A'
+    }
     out.played_at = item.played_at === 'field' ? 'field' : 'show'
     out.field_market = out.played_at === 'field' ? String(item.field_market ?? '').trim() : ''
     out.field_market_id = out.played_at === 'field' ? item.field_market_id ?? '' : ''
@@ -1842,6 +1928,8 @@ export function IceQuestionnaireForm({
     }
   }
   const sharedExtra = sharedPhotos.filter((photo) => !(draft.photos ?? []).some((entry) => entry.id === photo.id))
+  const dialogLocked =
+    !canEdit || editScope === 'none' || (editScope === 'own' && editingIndex !== null && Number(draft.filled_by ?? 0) !== userId)
 
   return (
     <>
@@ -1901,6 +1989,7 @@ export function IceQuestionnaireForm({
         <IceSectionHead
           title="Products"
           action={
+            editScope === 'all' && canEdit ? (
             <AppButton
               size="small"
               variant="contained"
@@ -1911,6 +2000,7 @@ export function IceQuestionnaireForm({
             >
               Add product
             </AppButton>
+            ) : undefined
           }
         />
         <Box sx={{ p: 2.5 }}>
@@ -1922,37 +2012,6 @@ export function IceQuestionnaireForm({
                 ? ' There are no catalog games yet, so add each game as a new product. You can upload pictures and video.'
                 : ' Turn on New product to type a game name; leave it off to pick this competitor’s games. You can also upload pictures and video.'}
           </Typography>
-          {drafts.length > 0 ? (
-            <Box sx={{ mb: 2 }}>
-              <Typography sx={{ fontWeight: 800, mb: 1 }}>Unfinished drafts</Typography>
-              <Box sx={{ display: 'grid', gap: 1 }}>
-                {drafts.map((item) => (
-                  <Paper key={item.draft_key ?? `${item.game_name}-${item.draft_at}`} variant="outlined" sx={{ p: 1.5 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <Box>
-                        <Typography sx={{ fontWeight: 700 }}>
-                          {item.game_name || ICE_GAME_TYPES[item.category as keyof typeof ICE_GAME_TYPES] || 'Draft product'}
-                        </Typography>
-                        <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>
-                          Draft{item.draft_by ? ` by ${item.draft_by}` : ''}
-                          {item.draft_at ? ` · ${item.draft_at}` : ''}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Chip size="small" color="warning" label="Draft" sx={{ fontWeight: 700 }} />
-                        <AppButton size="small" variant="outlined" color="secondary" onClick={() => openServerDraft(item)}>
-                          Continue
-                        </AppButton>
-                        <AppButton size="small" variant="outlined" color="error" onClick={() => discardServerDraft(item)}>
-                          Discard
-                        </AppButton>
-                      </Box>
-                    </Box>
-                  </Paper>
-                ))}
-              </Box>
-            </Box>
-          ) : null}
           {products.length === 0 ? (
             <Typography sx={{ color: 'text.secondary' }}>No products yet. Use Add product to start.</Typography>
           ) : (
@@ -2009,11 +2068,13 @@ export function IceQuestionnaireForm({
                     ) : null}
                   </Box>
                   <AppButton size="small" variant="outlined" color="secondary" onClick={() => openEdit(index)}>
-                    Edit
+                    {locksProduct(item) ? 'View' : 'Edit'}
                   </AppButton>
+                  {locksProduct(item) ? null : (
                   <AppButton size="small" variant="outlined" color="error" onClick={() => void removeProduct(index)}>
                     Delete
                   </AppButton>
+                  )}
                 </Paper>
               ))}
             </Box>
@@ -2023,7 +2084,7 @@ export function IceQuestionnaireForm({
 
       <Dialog open={open} onClose={() => closeDialog(true)} maxWidth="md" fullWidth fullScreen={fullScreenDialog} scroll="paper">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', pr: 1, px: { xs: 1.5, md: 3 }, py: { xs: 1.25, md: 2 }, fontSize: { xs: '1.05rem', md: undefined } }}>
-          {editingIndex === null ? 'Add product' : 'Edit product'}
+          {editingIndex === null ? 'Add product' : dialogLocked ? 'View product' : 'Edit product'}
           <IconButton aria-label="Close" onClick={() => closeDialog(true)} sx={{ ml: 'auto' }}>
             <CloseOutlinedIcon />
           </IconButton>
@@ -2040,6 +2101,12 @@ export function IceQuestionnaireForm({
             </Alert>
           ) : null}
 
+          {dialogLocked ? (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              You can read this questionnaire and save your own rating. Only the responsible team, or the person who filled this game, can change the product.
+            </Alert>
+          ) : null}
+          <Box component="fieldset" disabled={dialogLocked} sx={{ border: 0, p: 0, m: 0, minInlineSize: 0 }}>
           <Box sx={{ p: { xs: 1.25, md: 1.5 }, mb: 2.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'action.hover' }} hidden={forceNewProduct}>
             <FormControlLabel
               sx={{ ml: 0 }}
@@ -2181,10 +2248,11 @@ export function IceQuestionnaireForm({
               onChange={(next) => patchDraft((current) => ({ ...current, ...next }))}
             />
           )}
+          </Box>
 
           <RatingFields product={draft} warns={warns} onChange={(next) => patchDraft((current) => ({ ...current, ...next }))} />
 
-          <Box sx={{ mt: 1 }}>
+          <Box component="fieldset" disabled={dialogLocked} sx={{ mt: 1, border: 0, p: 0, m: 0, minInlineSize: 0 }}>
             <Typography sx={{ mb: 1 }}>Game pictures</Typography>
             <Box
               sx={{
@@ -2196,10 +2264,10 @@ export function IceQuestionnaireForm({
               }}
             >
               <AppButton size="small" variant="outlined" color="secondary" startIcon={<PhotoCameraOutlinedIcon />} onClick={() => cameraRef.current?.click()}>
-                Take photo
+                Photo
               </AppButton>
               <AppButton size="small" variant="outlined" color="secondary" startIcon={<PhotoLibraryOutlinedIcon />} onClick={() => libraryRef.current?.click()}>
-                Upload from phone
+                Library
               </AppButton>
               <AppButton
                 size="small"
@@ -2209,7 +2277,7 @@ export function IceQuestionnaireForm({
                 onClick={() => videoRef.current?.click()}
                 sx={{ gridColumn: '1 / -1' }}
               >
-                Upload video
+                Video
               </AppButton>
             </Box>
             <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 1 }}>
@@ -2297,7 +2365,7 @@ export function IceQuestionnaireForm({
             {saving ? 'Saving…' : 'Save photo now'}
           </AppButton>
           <AppButton size="medium" color="secondary" disabled={saving} onClick={() => void commitDraft(false)}>
-            {saving ? 'Saving…' : 'Save game'}
+            {saving ? 'Saving…' : dialogLocked ? 'Save evaluation' : 'Save game'}
           </AppButton>
         </DialogActions>
       </Dialog>

@@ -347,6 +347,13 @@ export default function FieldTrialsPage() {
   const [loadingMarket, setLoadingMarket] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [gameFilter, setGameFilter] = useState('all')
+  const [boardView, setBoardView] = useState<'dashboard' | 'details' | 'summary'>('dashboard')
+  const [hierarchy, setHierarchy] = useState<'product' | 'location'>('product')
+  const [summaryFind, setSummaryFind] = useState('')
+  const [assetHubOpen, setAssetHubOpen] = useState(false)
+  const [openProductKeys, setOpenProductKeys] = useState<string[]>([])
+  const [treesLoading, setTreesLoading] = useState(false)
   const [segment, setSegment] = useState<'all' | 'land-based' | 'online'>('all')
   const [onlyTrials, setOnlyTrials] = useState(false)
   const [filtersAnchor, setFiltersAnchor] = useState<HTMLElement | null>(null)
@@ -409,10 +416,114 @@ export default function FieldTrialsPage() {
       if (segment !== 'all' && market.segment !== segment) return false
       if (onlyTrials && !market.game_count) return false
       if (statusFilter !== 'all' && !(market.statuses ?? []).some((status) => status.toLowerCase() === statusFilter.toLowerCase())) return false
+      if (gameFilter !== 'all') {
+        const partners = partnersByMarket[market.jurisdiction_id]
+        if (partners) {
+          const hit = partners.some((partner) => partner.venues.some((venue) => venue.games.some((trial) => String(trial.game_id) === gameFilter)))
+          if (!hit) return false
+        }
+      }
       if (!needle) return true
       return `${market.name} ${market.iso3166} ${market.segment_name} ${market.search ?? ''}`.toLowerCase().includes(needle)
     })
-  }, [onlyTrials, query, segment, statusFilter, tree])
+  }, [gameFilter, onlyTrials, partnersByMarket, query, segment, statusFilter, tree])
+
+  const treesReady = markets.every((market) => Boolean(partnersByMarket[market.jurisdiction_id]))
+  const trialRows = useMemo(() => {
+    const rows: Array<{
+      market: FieldTrialMarket
+      partner: FieldTrialPartner
+      venue: FieldTrialPartner['venues'][number]
+      game: FieldTrialGame
+    }> = []
+    for (const market of markets) {
+      for (const partner of partnersByMarket[market.jurisdiction_id] ?? []) {
+        for (const venue of partner.venues) {
+          for (const game of venue.games) {
+            if (!matchesTrial(game, statusFilter, query.trim().toLowerCase(), gameFilter)) continue
+            rows.push({ market, partner, venue, game })
+          }
+        }
+      }
+    }
+    return rows
+  }, [gameFilter, markets, partnersByMarket, query, statusFilter])
+
+  useEffect(() => {
+    if (!tree) return
+    const needTrees = boardView !== 'details' || hierarchy === 'product' || gameFilter !== 'all'
+    if (!needTrees) return
+    const missing = markets.filter((market) => !partnersByMarket[market.jurisdiction_id])
+    if (missing.length === 0) return
+    let cancelled = false
+    setTreesLoading(true)
+    void Promise.all(missing.map((market) => getFieldTrialMarket(market.jurisdiction_id).then((result) => ({ id: market.jurisdiction_id, partners: result.partners }))))
+      .then((loaded) => {
+        if (cancelled) return
+        setPartnersByMarket((current) => {
+          const next = { ...current }
+          for (const item of loaded) next[item.id] = item.partners
+          return next
+        })
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setFailed(errorMessage(error, t('fieldTrials.failed', 'The field-trial board could not be loaded.')))
+      })
+      .finally(() => {
+        if (!cancelled) setTreesLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [boardView, gameFilter, hierarchy, markets, partnersByMarket, t, tree])
+
+  async function expandAllMarkets() {
+    const ids = markets.map((market) => market.jurisdiction_id)
+    const loaded: Record<number, FieldTrialPartner[]> = { ...partnersByMarket }
+    for (const market of markets) {
+      if (!loaded[market.jurisdiction_id]) {
+        const result = await getFieldTrialMarket(market.jurisdiction_id)
+        loaded[market.jurisdiction_id] = result.partners
+      }
+    }
+    setPartnersByMarket(loaded)
+    if (hierarchy === 'product') {
+      const keys: string[] = []
+      for (const row of collectProductGroups(markets, loaded, statusFilter, needle, gameFilter)) {
+        keys.push(`prod:${row.key}`)
+        for (const market of Object.values(row.markets)) {
+          keys.push(`pm:${row.key}:${market.market.jurisdiction_id}`)
+          for (const partner of Object.values(market.partners)) {
+            keys.push(`pp:${row.key}:${market.market.jurisdiction_id}:${partner.partner.id}`)
+            for (const venue of Object.values(partner.venues)) {
+              keys.push(`pv:${row.key}:${venue.venue.id}`)
+            }
+          }
+        }
+      }
+      const anyOpen = keys.some((key) => openProductKeys.includes(key))
+      setOpenProductKeys(anyOpen ? [] : keys)
+      return
+    }
+    const anyOpen = ids.some((id) => openMarkets.includes(id))
+    if (anyOpen) {
+      setOpenMarkets([])
+      setOpenPartners([])
+      setOpenVenues([])
+      return
+    }
+    setOpenMarkets(ids)
+    const partnerKeys: string[] = []
+    const venueIds: number[] = []
+    for (const market of markets) {
+      for (const partner of loaded[market.jurisdiction_id] ?? []) {
+        partnerKeys.push(`${market.jurisdiction_id}:${partner.id}`)
+        venueIds.push(...partner.venues.map((venue) => venue.id))
+      }
+    }
+    setOpenPartners(partnerKeys)
+    setOpenVenues(venueIds)
+  }
 
   async function toggleMarket(market: FieldTrialMarket) {
     const open = openMarkets.includes(market.jurisdiction_id)
@@ -700,13 +811,20 @@ export default function FieldTrialsPage() {
         <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 720 }}>
           {t('fieldTrials.intro', 'Track games on trial by market, partner, and venue, week by week.')}
         </Typography>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+          {(['dashboard', 'details', 'summary'] as const).map((view) => (
+            <Button key={view} variant={boardView === view ? 'contained' : 'outlined'} onClick={() => setBoardView(view)}>
+              {view === 'dashboard' ? 'Dashboard' : view === 'details' ? 'Details' : 'Summary'}
+            </Button>
+          ))}
+        </Box>
         {!mayEdit && tree ? (
           <Alert severity="info" sx={{ mb: 1.5 }}>
             {t('fieldTrials.readOnly', 'You can look at Field Trials, but you cannot change them.')}
           </Alert>
         ) : null}
 
-        {tree ? (
+        {tree && boardView === 'details' ? (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, 1fr)' }, gap: 1.5, mb: 2 }}>
             <SummaryCard icon={<PlayArrowRoundedIcon />} label={t('fieldTrials.summaryActive', 'Active trials')} value={summary.active_trials} />
             <SummaryCard icon={<PublicOutlinedIcon />} label={t('fieldTrials.summaryMarkets', 'Markets')} value={summary.markets} />
@@ -734,6 +852,19 @@ export default function FieldTrialsPage() {
             <MenuItem value="all">{t('fieldTrials.all', 'All')}</MenuItem>
             {(tree?.general_statuses ?? []).map((status) => (
               <MenuItem key={status} value={status}>{displayStatus(status, t)}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Game"
+            value={gameFilter}
+            onChange={(event) => setGameFilter(event.target.value)}
+            sx={{ minWidth: 160, bgcolor: 'background.paper' }}
+          >
+            <MenuItem value="all">All games</MenuItem>
+            {(tree?.trial_games ?? []).map((item) => (
+              <MenuItem key={item.id} value={String(item.id)}>{item.label}</MenuItem>
             ))}
           </TextField>
           <TrialRangePicker
@@ -777,9 +908,64 @@ export default function FieldTrialsPage() {
           </Box>
         ) : null}
 
-        {tree ? (
+        {tree && boardView === 'dashboard' ? (
+          <FieldTrialDashboard
+            markets={markets}
+            rows={trialRows}
+            ready={treesReady && !treesLoading}
+            onOpenDetails={(name) => {
+              setQuery(name)
+              setBoardView('details')
+            }}
+          />
+        ) : null}
+
+        {tree && boardView === 'summary' ? (
+          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', p: 2 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', mb: 2 }}>
+              <TextField
+                size="small"
+                label="Search this summary"
+                value={summaryFind}
+                onChange={(event) => setSummaryFind(event.target.value)}
+                placeholder="Market, venue, or game"
+                sx={{ minWidth: 240 }}
+              />
+              <Button variant="outlined" onClick={() => window.print()}>Print</Button>
+            </Box>
+            {!treesReady || treesLoading ? (
+              <Typography color="text.secondary">Collecting field trials…</Typography>
+            ) : (
+              trialRows
+                .filter((row) => {
+                  const find = summaryFind.trim().toLowerCase()
+                  if (!find) return true
+                  return `${row.market.name} ${row.venue.name} ${row.game.game_label} ${row.game.concept_name}`.toLowerCase().includes(find)
+                })
+                .map((row) => (
+                  <Box key={row.game.id} sx={{ py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+                    <Typography sx={{ fontWeight: 800 }}>{row.game.concept_name || row.game.game_label}</Typography>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>
+                      {row.market.flag} {row.market.name} · {row.partner.name} · {row.venue.name}
+                    </Typography>
+                    <Typography sx={{ fontSize: 13 }}>
+                      {row.game.machine_count ?? '—'} machines · {row.game.cabinet_name || '—'} · {row.game.general_status || '—'} · MARS {row.game.mars_status || '—'}
+                    </Typography>
+                    {row.game.remarks ? <Typography sx={{ fontSize: 13 }}>{row.game.remarks}</Typography> : null}
+                  </Box>
+                ))
+            )}
+          </Box>
+        ) : null}
+
+        {tree && boardView === 'details' ? (
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', boxShadow: '0 8px 24px rgba(2,32,82,0.04)' }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, alignItems: 'center', px: 1.5, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+                <Button size="small" variant={hierarchy === 'product' ? 'contained' : 'outlined'} onClick={() => setHierarchy('product')}>Product view</Button>
+                <Button size="small" variant={hierarchy === 'location' ? 'contained' : 'outlined'} onClick={() => setHierarchy('location')}>Location view</Button>
+                <Button size="small" variant="outlined" onClick={() => void expandAllMarkets()}>
+                  {(hierarchy === 'product' ? openProductKeys.length > 0 : openMarkets.length > 0) ? 'Collapse all' : 'Expand all'}
+                </Button>
                 {LEGEND.map((status) => (
                   <Box key={status} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.6, fontSize: 13, color: 'text.secondary' }}>
                     {status === 'issues' ? (
@@ -852,7 +1038,30 @@ export default function FieldTrialsPage() {
               </Box>
 
               <Box component="tbody">
-              {markets.length === 0 ? (
+              {hierarchy === 'product' ? (
+                <ProductBoard
+                  markets={markets}
+                  weeks={weeks}
+                  partnersByMarket={partnersByMarket}
+                  openKeys={openProductKeys}
+                  ready={treesReady && !treesLoading}
+                  statusFilter={statusFilter}
+                  gameFilter={gameFilter}
+                  needle={needle}
+                  mayEdit={mayEdit}
+                  t={t}
+                  onToggle={(key) => setOpenProductKeys((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])}
+                  onAddGame={(market, partnerId, venueId) =>
+                    openGameDialog(emptyGame({
+                      jurisdictionId: market.jurisdiction_id,
+                      marketName: market.name,
+                      partnerId,
+                      venueId,
+                    }))
+                  }
+                  onEditGame={(market, partnerId, trial) => editGame(market, partnerId, trial, 'game')}
+                />
+              ) : markets.length === 0 ? (
                 <Box component="tr">
                   <Box component="td" colSpan={4} sx={{ p: 2, color: 'text.secondary' }}>
                     {t('fieldTrials.empty', 'No markets match these filters.')}
@@ -872,6 +1081,7 @@ export default function FieldTrialsPage() {
                     mayEdit={mayEdit}
                     needle={needle}
                     statusFilter={statusFilter}
+                    gameFilter={gameFilter}
                     t={t}
                     onToggle={() => void toggleMarket(market)}
                     onTogglePartner={(partnerId) => {
@@ -1147,6 +1357,11 @@ export default function FieldTrialsPage() {
 
           {game && game.tab === 'assets' ? (
             <Box sx={{ display: 'grid', gap: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button size="small" variant="outlined" disabled={!game.id} onClick={() => setAssetHubOpen(true)}>
+                  Asset Hub
+                </Button>
+              </Box>
               <Typography variant="body2" color="text.secondary">
                 {t('fieldTrials.pendingHint', 'New pictures stay here until you save them. Remove any you do not want.')}
               </Typography>
@@ -1264,6 +1479,31 @@ export default function FieldTrialsPage() {
         </DialogActions>
       </Dialog>
 
+      <Dialog open={assetHubOpen} onClose={() => setAssetHubOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Asset Hub</DialogTitle>
+        <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
+          {media.length === 0 ? (
+            <Typography color="text.secondary">No Assets have been uploaded yet.</Typography>
+          ) : media.map((item) => (
+            <Box key={item.file} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+              <Typography>{item.name || item.file}</Typography>
+              <Button
+                size="small"
+                onClick={() => {
+                  if (!game?.id) return
+                  void loadFieldTrialMediaFile(game.id, item.file).then((blob) => window.open(URL.createObjectURL(blob), '_blank'))
+                }}
+              >
+                Open
+              </Button>
+            </Box>
+          ))}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAssetHubOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
       {venueCreate && !venueSchema ? (
         <Dialog open onClose={() => setVenueCreate(null)}>
           <DialogContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pt: 3 }}>
@@ -1377,15 +1617,240 @@ function SummaryCard({
   )
 }
 
-function matchesTrial(trial: FieldTrialGame, statusFilter: string, needle: string) {
+function matchesTrial(trial: FieldTrialGame, statusFilter: string, needle: string, gameFilter = 'all') {
   if (statusFilter !== 'all') {
     const statuses = [trial.general_status, ...(trial.timeline ?? []).map((point) => point.status)]
       .filter((status): status is string => Boolean(status))
       .map((status) => status.toLowerCase())
     if (!statuses.includes(statusFilter.toLowerCase())) return false
   }
+  if (gameFilter !== 'all' && String(trial.game_id) !== gameFilter) return false
   if (!needle) return true
   return `${trial.game_label} ${trial.concept_name} ${trial.cabinet_name ?? ''}`.toLowerCase().includes(needle)
+}
+
+type ProductGroup = {
+  key: string
+  label: string
+  games: FieldTrialGame[]
+  markets: Record<number, {
+    market: FieldTrialMarket
+    partners: Record<number, {
+      partner: FieldTrialPartner
+      venues: Record<number, { venue: FieldTrialPartner['venues'][number]; games: FieldTrialGame[] }>
+    }>
+  }>
+}
+
+function collectProductGroups(
+  markets: FieldTrialMarket[],
+  partnersByMarket: Record<number, FieldTrialPartner[]>,
+  statusFilter: string,
+  needle: string,
+  gameFilter: string,
+): ProductGroup[] {
+  const groups: Record<string, ProductGroup> = {}
+  for (const market of markets) {
+    for (const partner of partnersByMarket[market.jurisdiction_id] ?? []) {
+      for (const venue of partner.venues) {
+        for (const game of venue.games) {
+          if (!matchesTrial(game, statusFilter, needle, gameFilter)) continue
+          const key = String(game.game_id || game.game_label || game.concept_name)
+          const group = groups[key] ?? { key, label: game.game_label || game.concept_name, games: [], markets: {} }
+          group.games.push(game)
+          const marketBucket = group.markets[market.jurisdiction_id] ?? { market, partners: {} }
+          const partnerBucket = marketBucket.partners[partner.id] ?? { partner, venues: {} }
+          const venueBucket = partnerBucket.venues[venue.id] ?? { venue, games: [] }
+          venueBucket.games.push(game)
+          partnerBucket.venues[venue.id] = venueBucket
+          marketBucket.partners[partner.id] = partnerBucket
+          group.markets[market.jurisdiction_id] = marketBucket
+          groups[key] = group
+        }
+      }
+    }
+  }
+  return Object.values(groups).sort((a, b) => a.label.localeCompare(b.label))
+}
+
+function FieldTrialDashboard({
+  markets,
+  rows,
+  ready,
+  onOpenDetails,
+}: {
+  markets: FieldTrialMarket[]
+  rows: Array<{ market: FieldTrialMarket; partner: FieldTrialPartner; venue: FieldTrialPartner['venues'][number]; game: FieldTrialGame }>
+  ready: boolean
+  onOpenDetails: (name: string) => void
+}) {
+  const products = new Set(rows.map((row) => row.game.game_id || row.game.game_label)).size
+  const venues = new Set(rows.map((row) => row.venue.id)).size
+  const machines = rows.reduce((sum, row) => sum + (row.game.machine_count ?? 0), 0)
+  const venueMars = new Map<number, string>()
+  for (const row of rows) {
+    if (row.game.mars_status) venueMars.set(row.venue.id, row.game.mars_status)
+  }
+  const receiving = [...venueMars.values()].filter((status) => status.toLowerCase() === 'receiving data').length
+  const marsCoverage = venues ? Math.round((receiving / venues) * 100) : 0
+  return (
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(5, 1fr)' }, gap: 1.5 }}>
+        <SummaryCard icon={<SportsEsportsOutlinedIcon />} label="Products in Trial" value={ready ? products : 0} />
+        <SummaryCard icon={<PublicOutlinedIcon />} label="Trial Markets" value={markets.length} />
+        <SummaryCard icon={<PublicOutlinedIcon />} label="Trial Venues" value={ready ? venues : 0} />
+        <SummaryCard icon={<PlayArrowRoundedIcon />} label="MERKUR Machines" value={ready ? machines : 0} />
+        <SummaryCard icon={<WarningAmberRoundedIcon />} label="MARS Coverage" value={ready ? marsCoverage : 0} />
+      </Box>
+      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', p: 2 }}>
+        <Typography sx={{ fontWeight: 800, mb: 1 }}>Executive summary</Typography>
+        <Typography color="text.secondary">
+          {ready
+            ? `${products} products are on trial across ${markets.length} markets and ${venues} venues. ${machines} MERKUR machines are recorded. MARS is receiving data at ${marsCoverage}% of trial venues.`
+            : 'Collecting trial detail…'}
+        </Typography>
+      </Box>
+      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', overflow: 'hidden' }}>
+        <Typography sx={{ fontWeight: 800, px: 2, py: 1.5 }}>Markets</Typography>
+        {markets.map((market) => (
+          <Box key={`${market.source}-${market.jurisdiction_id}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', px: 2, py: 1.25, borderTop: '1px solid', borderColor: 'divider' }}>
+            <Typography sx={{ fontWeight: 700, mr: 'auto' }}>{market.flag} {market.name}</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{market.venue_count} venues · {market.game_count} trials</Typography>
+            <Button size="small" variant="outlined" onClick={() => onOpenDetails(market.name)}>Open details</Button>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  )
+}
+
+function ProductBoard({
+  markets,
+  weeks,
+  partnersByMarket,
+  openKeys,
+  ready,
+  statusFilter,
+  gameFilter,
+  needle,
+  mayEdit,
+  t,
+  onToggle,
+  onAddGame,
+  onEditGame,
+}: {
+  markets: FieldTrialMarket[]
+  weeks: FieldTrialWeek[]
+  partnersByMarket: Record<number, FieldTrialPartner[]>
+  openKeys: string[]
+  ready: boolean
+  statusFilter: string
+  gameFilter: string
+  needle: string
+  mayEdit: boolean
+  t: Translate
+  onToggle: (key: string) => void
+  onAddGame: (market: FieldTrialMarket, partnerId: number, venueId: number) => void
+  onEditGame: (market: FieldTrialMarket, partnerId: number, trial: FieldTrialGame) => void
+}) {
+  const groups = collectProductGroups(markets, partnersByMarket, statusFilter, needle, gameFilter)
+  if (!ready) {
+    return <NoteRow weeks={weeks} t={t} text="Collecting products…" />
+  }
+  if (groups.length === 0) {
+    return <NoteRow weeks={weeks} t={t} text="No products match the current filters." />
+  }
+  return (
+    <>
+      {groups.map((group) => {
+        const productKey = `prod:${group.key}`
+        const productOpen = openKeys.includes(productKey)
+        const machines = group.games.reduce((sum, game) => sum + (game.machine_count ?? 0), 0)
+        return (
+          <Box key={group.key}>
+            <BoardRow tone="market">
+              <TreeCell>
+                <IconButton open={productOpen} onClick={() => onToggle(productKey)} />
+                <Box component="span" sx={{ fontWeight: 800 }}>{group.label}</Box>
+                <Muted>{Object.keys(group.markets).length} markets</Muted>
+              </TreeCell>
+              <Dash>{machines || ''}</Dash>
+              <Dash />
+              <TimelineTrack weeks={weeks} bars={[]} t={t} />
+            </BoardRow>
+            {productOpen && Object.values(group.markets).sort((a, b) => a.market.name.localeCompare(b.market.name)).map((bucket) => {
+              const marketKey = `pm:${group.key}:${bucket.market.jurisdiction_id}`
+              const marketOpen = openKeys.includes(marketKey)
+              return (
+                <Box key={bucket.market.jurisdiction_id}>
+                  <BoardRow tone="partner">
+                    <TreeCell indent={1}>
+                      <IconButton open={marketOpen} onClick={() => onToggle(marketKey)} />
+                      <Box component="span" sx={{ fontWeight: 700 }}>{bucket.market.flag} {bucket.market.name}</Box>
+                    </TreeCell>
+                    <Dash />
+                    <Dash />
+                    <TimelineTrack weeks={weeks} bars={[]} t={t} />
+                  </BoardRow>
+                  {marketOpen && Object.values(bucket.partners).map((partnerBucket) => {
+                    const partnerKey = `pp:${group.key}:${bucket.market.jurisdiction_id}:${partnerBucket.partner.id}`
+                    const partnerOpen = openKeys.includes(partnerKey)
+                    return (
+                      <Box key={partnerBucket.partner.id}>
+                        <BoardRow>
+                          <TreeCell indent={2}>
+                            <IconButton open={partnerOpen} onClick={() => onToggle(partnerKey)} />
+                            <Box component="span" sx={{ fontWeight: 700 }}>{partnerBucket.partner.name}</Box>
+                          </TreeCell>
+                          <Dash />
+                          <Dash />
+                          <TimelineTrack weeks={weeks} bars={[]} t={t} />
+                        </BoardRow>
+                        {partnerOpen && Object.values(partnerBucket.venues).map((venueBucket) => {
+                          const venueKey = `pv:${group.key}:${venueBucket.venue.id}`
+                          const venueOpen = openKeys.includes(venueKey)
+                          return (
+                            <Box key={venueBucket.venue.id}>
+                              <BoardRow>
+                                <TreeCell indent={3}>
+                                  <IconButton open={venueOpen} onClick={() => onToggle(venueKey)} />
+                                  <Box component="span" sx={{ fontWeight: 700 }}>{venueBucket.venue.name}</Box>
+                                  {mayEdit ? (
+                                    <Button size="small" onClick={() => onAddGame(bucket.market, partnerBucket.partner.id, venueBucket.venue.id)} sx={{ ml: 'auto', fontWeight: 700, textTransform: 'none' }}>
+                                      {t('fieldTrials.addGame', 'Add game')}
+                                    </Button>
+                                  ) : null}
+                                </TreeCell>
+                                <Dash>{venueBucket.venue.total_machines ?? ''}</Dash>
+                                <Dash />
+                                <TimelineTrack weeks={weeks} bars={[]} t={t} />
+                              </BoardRow>
+                              {venueOpen && venueBucket.games.map((trial) => (
+                                <BoardRow key={trial.id} tone="game">
+                                  <TreeCell indent={4}>
+                                    <Button title={trial.game_label} sx={{ p: 0, minWidth: 0, fontWeight: 700, textTransform: 'none', justifyContent: 'flex-start' }} onClick={() => onEditGame(bucket.market, partnerBucket.partner.id, trial)}>
+                                      {trial.concept_name || trial.game_label}
+                                    </Button>
+                                  </TreeCell>
+                                  <Dash>{trial.machine_count ?? ''}</Dash>
+                                  <Dash>{trial.cabinet_name ?? ''}</Dash>
+                                  <TimelineTrack weeks={weeks} bars={spansForGame(trial)} issue={gameIssue(trial)} t={t} />
+                                </BoardRow>
+                              ))}
+                            </Box>
+                          )
+                        })}
+                      </Box>
+                    )
+                  })}
+                </Box>
+              )
+            })}
+          </Box>
+        )
+      })}
+    </>
+  )
 }
 
 function MarketBlock({
@@ -1399,6 +1864,7 @@ function MarketBlock({
   mayEdit,
   needle,
   statusFilter,
+  gameFilter,
   t,
   onToggle,
   onTogglePartner,
@@ -1417,6 +1883,7 @@ function MarketBlock({
   mayEdit: boolean
   needle: string
   statusFilter: string
+  gameFilter: string
   t: Translate
   onToggle: () => void
   onTogglePartner: (partnerId: number) => void
@@ -1468,7 +1935,7 @@ function MarketBlock({
       ) : null}
       {open && partners?.map((partner) => {
         const venues = partner.venues.filter((item) => {
-          const games = item.games.filter((trial) => matchesTrial(trial, statusFilter, childNeedle))
+          const games = item.games.filter((trial) => matchesTrial(trial, statusFilter, childNeedle, gameFilter))
           if (statusFilter !== 'all' && games.length === 0) return false
           if (!childNeedle) return true
           if (`${partner.name} ${item.name} ${item.city ?? ''}`.toLowerCase().includes(childNeedle)) return true
@@ -1505,7 +1972,7 @@ function MarketBlock({
             ) : null}
             {partnerOpen && venues.map((item) => {
               const venueOpen = openVenues.includes(item.id)
-              const games = item.games.filter((trial) => matchesTrial(trial, statusFilter, childNeedle && !`${item.name} ${item.city ?? ''} ${partner.name}`.toLowerCase().includes(childNeedle) ? childNeedle : ''))
+              const games = item.games.filter((trial) => matchesTrial(trial, statusFilter, childNeedle && !`${item.name} ${item.city ?? ''} ${partner.name}`.toLowerCase().includes(childNeedle) ? childNeedle : '', gameFilter))
               const cabinets = [...new Set(item.games.map((trial) => trial.cabinet_name).filter((name): name is string => Boolean(name)))]
               const venueName = item.city ? `${item.name} (${item.city})` : item.name
               return (

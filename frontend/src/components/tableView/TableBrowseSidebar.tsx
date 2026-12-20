@@ -45,7 +45,7 @@ export function TableBrowseSidebar({
   onSelectDraftView: () => void
   onNew?: () => void
   onLinkedCreate?: () => void
-  onExport?: (format: TableExportFormat, preview?: Window | null) => void
+  onExport?: (format: TableExportFormat, preview?: Window | null, all?: boolean) => void
 }) {
   const [showMore, setShowMore] = useState(false)
   const { t } = useI18n()
@@ -92,7 +92,7 @@ function TableActions({
   exporting: boolean
   onNew?: () => void
   onLinkedCreate?: () => void
-  onExport?: (format: TableExportFormat, preview?: Window | null) => void
+  onExport?: (format: TableExportFormat, preview?: Window | null, all?: boolean) => void
 }) {
   const { t } = useI18n()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -101,7 +101,7 @@ function TableActions({
     setAnchor(event.currentTarget)
   }
 
-  function choose(format: TableExportFormat) {
+  function choose(format: TableExportFormat, all = false) {
     let preview: Window | null = null
     if (format === 'print') {
       preview = window.open('about:blank', '_blank')
@@ -111,7 +111,7 @@ function TableActions({
       }
     }
     setAnchor(null)
-    onExport?.(format, preview)
+    onExport?.(format, preview, all)
   }
 
   return (
@@ -166,6 +166,10 @@ function TableActions({
             <PrintOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.print', 'Print')}
           </MenuItem>
+          <MenuItem onClick={() => choose('print', true)}>
+            <PrintOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
+            Print all, default sorting
+          </MenuItem>
           <MenuItem onClick={() => choose('pdf')}>
             <PictureAsPdfOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.downloadPdf', 'Download PDF')}
@@ -173,6 +177,10 @@ function TableActions({
           <MenuItem onClick={() => choose('csv')}>
             <TableChartOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.downloadCsv', 'Download CSV')}
+          </MenuItem>
+          <MenuItem onClick={() => choose('csv', true)}>
+            <TableChartOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
+            Save all as CSV, default sorting
           </MenuItem>
           <MenuItem onClick={() => choose('xlsx')}>
             <GridOnOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />

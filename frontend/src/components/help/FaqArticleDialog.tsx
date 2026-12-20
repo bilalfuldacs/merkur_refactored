@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import Dialog from '@mui/material/Dialog'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
+import { AppButton } from '@/components/ui'
 import type { FaqArticle } from '@/api'
 import { useI18n } from '@/i18n'
 import { displayFaqTitle, readingMinutes, topicForFaq } from './topics'
@@ -71,6 +72,17 @@ export function FaqArticleDialog({
                 : t('help.updatedOn', 'Last updated on {date}', { date: updated })}
             </Typography>
           ) : null}
+          <AppButton
+            size="small"
+            sx={{ mt: 2 }}
+            onClick={() => {
+              document.getElementById('help-top')?.scrollIntoView({ behavior: 'smooth' })
+              const content = document.querySelector('.MuiDialog-paper')
+              content?.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          >
+            Jump up
+          </AppButton>
         </Box>
       ) : null}
     </Dialog>

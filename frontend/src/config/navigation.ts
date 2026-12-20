@@ -163,7 +163,7 @@ export function getMainNavigation(
       ? [
           {
             id: 'competitor-intelligence',
-            label: translate('nav.competitorIntelligence', 'Competitor Intelligence'),
+            label: translate('nav.competitorIntelligence', 'Competitive Intelligence'),
             icon: TravelExploreOutlinedIcon,
             labelFrom: 'xl' as const,
             path: ice2027HubPath(visibleScoutEvents[0]?.slug),

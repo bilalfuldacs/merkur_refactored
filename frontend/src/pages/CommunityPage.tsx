@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography'
 import {
   createCommunityPost,
   deleteCommunityPost,
+  getCommunityPost,
   getCommunityPosts,
   getMentionablePeople,
   toggleCommunityBookmark,
@@ -60,9 +61,10 @@ const pillSx = {
 }
 
 export default function CommunityPage() {
-  const { navigate } = useAppPath()
+  const { navigate, search } = useAppPath()
   const { t } = useI18n()
   const { user } = useAuth()
+  const focusId = Number(new URLSearchParams(search).get('ID') || '')
   const decolorize = Boolean(user?.decolorize_avatars)
   const [view, setView] = useState<CommunityFeedView>('timeline')
   const [tab, setTab] = useState<FeedTab>('all')
@@ -106,9 +108,21 @@ export default function CommunityPage() {
     setPage(1)
 
     void getCommunityPosts({ view, page: 1 })
-      .then((result) => {
+      .then(async (result) => {
+        if (cancelled) {
+          return
+        }
+        let next = result.data
+        if (Number.isInteger(focusId) && focusId > 0 && !next.some((post) => post.ID === focusId)) {
+          try {
+            const focused = await getCommunityPost(focusId)
+            next = [focused, ...next]
+          } catch {
+            // Keep the feed if the linked conversation is gone.
+          }
+        }
         if (!cancelled) {
-          setPosts(result.data)
+          setPosts(next)
           setLastPage(result.meta.last_page)
           setFailed(false)
         }
@@ -123,8 +137,7 @@ export default function CommunityPage() {
     return () => {
       cancelled = true
     }
-  }, [view])
-
+  }, [view, focusId])
   const visible = useMemo(() => {
     if (!posts) {
       return []
@@ -291,6 +304,7 @@ export default function CommunityPage() {
                       decolorize={decolorize}
                       busy={busyId === post.ID}
                       onLike={() => void handleLike(post)}
+                      startOpen={post.ID === focusId}
                       onBookmark={() => void handleBookmark(post)}
                       onEdit={(note) => handleEdit(post, note)}
                       onDelete={() => handleDelete(post)}

@@ -9,7 +9,7 @@ import TableCell from '@mui/material/TableCell'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
-import { ApiError, getIceDashboardGame } from '@/api'
+import { ApiError, downloadIceDashboardExport, getIceDashboardGame } from '@/api'
 import type { IceDashboardGameDetail, IceDashboardRating } from '@/api/ice2027'
 import { IceEventPicker, IceHero, IcePhotosButton, IceSectionHead, IceTabs, iceCrumbSx } from '@/components/ice2027'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
@@ -49,11 +49,11 @@ function floorLabel(game: { floor_ratings?: number; floor_average?: number }): s
 function RatingsTable({
   rows,
   criteria,
-  showVote,
+  kind,
 }: {
   rows: IceDashboardRating[]
   criteria: [string, string][]
-  showVote?: boolean
+  kind: 'team' | 'floor'
 }) {
   if (rows.length === 0) {
     return <Typography sx={{ color: 'text.secondary' }}>No ratings in this group.</Typography>
@@ -64,20 +64,22 @@ function RatingsTable({
         <TableHead>
           <TableRow>
             <TableCell>Rater</TableCell>
-            <TableCell>Team</TableCell>
+            <TableCell>{kind === 'team' ? 'Team' : 'From'}</TableCell>
+            <TableCell>Personal rank</TableCell>
             {criteria.map(([field, label]) => (
               <TableCell key={field}>{label}</TableCell>
             ))}
             <TableCell>Avg</TableCell>
             <TableCell>Would play</TableCell>
-            {showVote ? <TableCell>Voted %</TableCell> : null}
+            <TableCell>Submitted</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {rows.map((row, index) => (
             <TableRow key={`${row.user_ID}-${index}`}>
               <TableCell>{row.rater}</TableCell>
-              <TableCell>{row.team || '—'}</TableCell>
+              <TableCell>{kind === 'team' ? row.team || '—' : 'Attendant'}</TableCell>
+              <TableCell>{row.rank ?? '—'}</TableCell>
               {criteria.map(([field]) => (
                 <TableCell key={field} sx={{ fontVariantNumeric: 'tabular-nums' }}>
                   {row.scores[field] ?? '—'}
@@ -85,14 +87,7 @@ function RatingsTable({
               ))}
               <TableCell sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{score(row.average)}</TableCell>
               <TableCell>{playLabel(row.would_play)}</TableCell>
-              {showVote ? (
-                <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {score(row.vote_pct ?? 0)}%{' '}
-                  <Box component="span" sx={{ color: 'text.secondary' }}>
-                    ({row.team_voters ?? 0}/{row.team_pool ?? 0})
-                  </Box>
-                </TableCell>
-              ) : null}
+              <TableCell>{row.submitted_at || '—'}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -354,20 +349,25 @@ export default function Ice2027DashboardGamePage() {
               <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                 <IceSectionHead title={`Scouting team ratings (${payload?.team_ratings?.length ?? 0})`} />
                 <Box sx={{ p: 2.5 }}>
-                  <RatingsTable rows={payload?.team_ratings ?? []} criteria={criteria} showVote />
+                  <RatingsTable rows={payload?.team_ratings ?? []} criteria={criteria} kind="team" />
                 </Box>
               </Paper>
 
               <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                 <IceSectionHead title={`Attendant floor opinion (${payload?.floor_ratings?.length ?? 0})`} />
                 <Box sx={{ p: 2.5 }}>
-                  <RatingsTable rows={payload?.floor_ratings ?? []} criteria={criteria} />
+                  <RatingsTable rows={payload?.floor_ratings ?? []} criteria={criteria} kind="floor" />
                 </Box>
               </Paper>
 
-              <AppButton variant="outlined" color="secondary" onClick={() => navigate(ice2027DashboardPath(eventSlug))}>
-                Back to dashboard
-              </AppButton>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                <AppButton variant="outlined" color="secondary" onClick={() => navigate(ice2027DashboardPath(eventSlug))}>
+                  Back to ranking
+                </AppButton>
+                <AppButton variant="outlined" onClick={() => void downloadIceDashboardExport('all')}>
+                  Download all ratings
+                </AppButton>
+              </Box>
             </>
           ) : null}
         </Box>

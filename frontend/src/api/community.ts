@@ -95,6 +95,11 @@ export function getCommunityPosts(query: {
   return apiRequest<Paginated<CommunityPost>>(`/community-posts?${params}`)
 }
 
+export async function getCommunityPost(id: number): Promise<CommunityPost> {
+  const payload = await apiRequest<Wrapped<CommunityPost>>(`/community-posts/${id}`)
+  return unwrapResource(payload)
+}
+
 export async function createCommunityPost(
   note: string,
   context?: { table: string; item_ID: number },

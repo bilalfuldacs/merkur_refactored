@@ -69,7 +69,8 @@ export function VersionDetail({
   function openTable(table: string, id?: number, creating = false) {
     setMenuAnchor(null)
     if (creating) {
-      onOpen(`${tableBrowsePath(table)}?new=1`)
+      const parent = table === 'games' ? 'version_from_ID' : 'version_ID'
+      onOpen(`${tableBrowsePath(table)}?new=1&ppf=${parent}&ppv=${version.ID}`)
       return
     }
     onOpen(id ? `${tableBrowsePath(table)}?id=${id}` : tableBrowsePath(table))
@@ -319,7 +320,7 @@ function GamesTab({
       ))}
       <AddLink onClick={() => onOpen(productGamesListPath(version.ID))}>All games in this version</AddLink>
       {canEdit ? (
-        <AddLink onClick={() => onOpen(`${tableBrowsePath('games')}?new=1`)}>New game</AddLink>
+        <AddLink onClick={() => onOpen(`${tableBrowsePath('games')}?new=1&ppf=version_from_ID&ppv=${version.ID}`)}>New game</AddLink>
       ) : null}
     </Box>
   )
@@ -345,7 +346,7 @@ function FeaturesTab({
         </ListLink>
       ))}
       {canEdit ? (
-        <AddLink onClick={() => onOpen(`${tableBrowsePath('features')}?new=1`)}>New feature</AddLink>
+        <AddLink onClick={() => onOpen(`${tableBrowsePath('features')}?new=1&ppf=version_ID&ppv=${version.ID}`)}>New feature</AddLink>
       ) : null}
     </Box>
   )
@@ -369,7 +370,7 @@ function BuildsTab({
         <BuildCard key={build.ID} build={build} onOpen={onOpen} />
       ))}
       {canEdit ? (
-        <AddLink onClick={() => onOpen(`${tableBrowsePath('builds')}?new=1`)}>New build</AddLink>
+        <AddLink onClick={() => onOpen(`${tableBrowsePath('builds')}?new=1&ppf=version_ID&ppv=${version.ID}`)}>New build</AddLink>
       ) : null}
     </Box>
   )

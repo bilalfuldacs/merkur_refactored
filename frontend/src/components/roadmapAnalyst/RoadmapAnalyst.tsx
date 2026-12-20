@@ -9,7 +9,8 @@ import { DimensionsView } from './DimensionsView'
 import { FeaturesView } from './FeaturesView'
 import { GameModal } from './GameModal'
 import { OverviewView } from './OverviewView'
-import { parseRoadmapFile } from './parse'
+import { getRoadmapAnalystData } from '@/api'
+import { buildDataset, parseRoadmapFile } from './parse'
 import type { AnalystDataset } from './parse'
 import { QualityView } from './QualityView'
 import { RecordsView } from './RecordsView'
@@ -97,6 +98,23 @@ export function RoadmapAnalyst() {
     setWarning('Reading data locally...')
     try {
       applyDataset(await loadSampleDataset())
+    } catch (e) {
+      setWarning('Import failed: ' + (e instanceof Error ? e.message : String(e)))
+      console.error(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function loadMerkur() {
+    setBusy(true)
+    setWarning('Loading MERKURflow games...')
+    try {
+      const payload = await getRoadmapAnalystData()
+      applyDataset(buildDataset([payload.headers, ...payload.rows], payload.file || 'MERKURflow'))
+      if (payload.note) {
+        setWarning(payload.note)
+      }
     } catch (e) {
       setWarning('Import failed: ' + (e instanceof Error ? e.message : String(e)))
       console.error(e)
@@ -224,7 +242,10 @@ export function RoadmapAnalyst() {
               gap: 1,
             }}
           >
-            <Button variant="contained" disabled={busy} startIcon={<DownloadIcon />} onClick={() => void openSample()}>
+            <Button variant="contained" disabled={busy} startIcon={<DownloadIcon />} onClick={() => void loadMerkur()}>
+              Load Merkur Data
+            </Button>
+            <Button variant="outlined" disabled={busy} startIcon={<DownloadIcon />} onClick={() => void openSample()}>
               Open Sample Data
             </Button>
             <Button component="label" variant="outlined" startIcon={<UploadIcon />}>

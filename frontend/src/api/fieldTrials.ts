@@ -110,6 +110,7 @@ export type FieldTrialTree = {
   mars_statuses: string[]
   photo_max_bytes: number
   video_max_bytes: number
+  trial_games?: Array<{ id: number; label: string }>
 }
 
 export type FieldTrialOption = {

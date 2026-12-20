@@ -203,6 +203,9 @@ class TableRowsService
 
         $query = $model->newQuery()->select($source.'.*');
         $this->applyVisibility($query, $source, $user);
+        if ($request->query('all') !== '1') {
+            $this->applySearch($query, $source, $view, trim((string) $request->query('q', '')));
+        }
         TableViewQuery::applySorts($query, $request, $view);
 
         $columns = $this->exportColumns($view, $request);

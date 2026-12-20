@@ -36,6 +36,8 @@ class Ice2027Service
 
     public const VOTE_THRESHOLD_PCT = 50;
 
+    public const TOP_RATED_MIN_RATINGS = 3;
+
     public const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
     public const VIDEO_MAX_BYTES = 400 * 1024 * 1024;
@@ -130,7 +132,7 @@ class Ice2027Service
         'entertainment' => 'Entertainment',
         'innovation' => 'Innovation',
         'potential' => 'Potential',
-        'general' => 'General',
+        'general' => 'Overall',
     ];
 
     public function forEvent(int $eventId): static
@@ -1067,7 +1069,26 @@ class Ice2027Service
         }
         $competitor = $this->competitorAccessibleToUser($userId, $competitorId);
         if ($competitor === null) {
-            throw new InvalidArgumentException('That competitor is not available for your questionnaire.');
+            $shared = ScoutQuestionnaire::query()
+                ->where('event_ID', $this->eventId())
+                ->where('competitor_ID', $competitorId)
+                ->first();
+            $bucket = $this->eventCompetitor($competitorId);
+            if ($shared === null || $bucket === null) {
+                throw new InvalidArgumentException('That competitor is not available for your questionnaire.');
+            }
+            $incoming = isset($payload['new']) || isset($payload['mlp']) || isset($payload['products'])
+                ? $payload
+                : ['products' => $payload];
+            $rated = $this->questionnaireProducts($incoming);
+            $previous = is_array($shared->payload) ? $this->questionnaireProducts($shared->payload) : [];
+            $shared->payload = ['products' => $this->mergeHelperProducts($previous, $this->stripPersonalEvaluation($rated), $userId)];
+            $shared->updated_by = $userId;
+            $shared->updated_at = now();
+            $shared->save();
+            $this->syncEvaluationFromProducts($userId, $rated, $bucket);
+
+            return 'Rating saved.';
         }
 
         $incoming = isset($payload['new']) || isset($payload['mlp']) || isset($payload['products'])
@@ -1194,6 +1215,7 @@ class Ice2027Service
     {
         $this->syncCatalogFromQuestionnaires((int) $user->ID);
         $helpingTeamId = 0;
+        $readingShared = false;
         $ownsCompetitor = $this->competitorForUser((int) $user->ID, $competitorId) !== null;
         $canHelp = ! $open
             && ! $ownsCompetitor
@@ -1212,6 +1234,16 @@ class Ice2027Service
                 $assigned = $this->competitorForHelp((int) $user->ID, $competitorId);
                 $helpingTeamId = (int) ($assigned['team_ID'] ?? 0);
             }
+            if ($assigned === null && $competitorId > 0) {
+                $sharedSheet = ScoutQuestionnaire::query()
+                    ->where('event_ID', $this->eventId())
+                    ->where('competitor_ID', $competitorId)
+                    ->exists();
+                if ($sharedSheet) {
+                    $assigned = $this->eventCompetitor($competitorId);
+                    $readingShared = true;
+                }
+            }
             if ($assigned === null) {
                 throw new InvalidArgumentException('That competitor is not assigned to you.');
             }
@@ -1228,6 +1260,13 @@ class Ice2027Service
                 ->first();
             $raw = is_array($shared?->payload) ? $shared->payload : [];
             $owner = (string) $helpingTeamId;
+        } elseif ($readingShared) {
+            $shared = ScoutQuestionnaire::query()
+                ->where('event_ID', $this->eventId())
+                ->where('competitor_ID', $competitorId)
+                ->first();
+            $raw = is_array($shared?->payload) ? $shared->payload : [];
+            $owner = 'shared';
         } else {
             $raw = $this->questionnairePayload((int) $user->ID, $competitorId);
             $owner = $this->mediaOwnerForUser((int) $user->ID);
@@ -1246,7 +1285,9 @@ class Ice2027Service
         $coverage = $this->questionnaireCoverage(['products' => $products], $open ? [] : $catalogIds);
         $forceNew = $this->isNewProductOnlyQuestionnaire($assigned, $team !== null);
 
-        $sharedTeamId = $helpingTeamId > 0 ? $helpingTeamId : $teamId;
+        $sharedTeamId = $helpingTeamId > 0
+            ? $helpingTeamId
+            : ($readingShared ? (int) ($assigned['team_ID'] ?? 0) : $teamId);
         $row = (! $open && $sharedTeamId > 0)
             ? ScoutQuestionnaire::query()
                 ->with('updater')
@@ -1286,9 +1327,10 @@ class Ice2027Service
         }
 
         $memberNames = [];
-        if (! $open && $teamId > 0) {
+        $namesTeamId = $readingShared ? (int) ($assigned['team_ID'] ?? 0) : $teamId;
+        if (! $open && $namesTeamId > 0) {
             foreach ($this->teams() as $teamRow) {
-                if ((int) $teamRow['ID'] !== $teamId) {
+                if ((int) $teamRow['ID'] !== $namesTeamId) {
                     continue;
                 }
                 foreach ($teamRow['members'] as $member) {
@@ -1311,7 +1353,16 @@ class Ice2027Service
             ];
         }
 
+        $filledByMe = false;
+        foreach ($products as $product) {
+            if (is_array($product) && (int) ($product['filled_by'] ?? 0) === (int) $user->ID) {
+                $filledByMe = true;
+                break;
+            }
+        }
+        $canEditAll = $ownsCompetitor || $helpingTeamId > 0 || $open;
         $shareDrafts = ! $open
+            && ! $readingShared
             && $teamId > 0
             && empty($assigned['hidden'])
             && ! $this->isStorageCompetitorName((string) ($assigned['name'] ?? ''));
@@ -1344,6 +1395,8 @@ class Ice2027Service
             'force_new_product' => $forceNew && ! $open,
             'share_drafts' => $shareDrafts,
             'helping' => $helpingTeamId > 0,
+            'can_edit' => $canEditAll || $filledByMe,
+            'edit_scope' => $canEditAll ? 'all' : ($filledByMe ? 'own' : 'none'),
             'team_members' => $memberNames,
             'updated_by' => $row?->updater?->displayName(),
             'updated_at' => optional($row?->updated_at)->format('d M Y H:i'),
@@ -2482,21 +2535,55 @@ class Ice2027Service
     public function saveEvaluation(int $userId, array $payload): string
     {
         $payload = $this->normalizedEvaluationPayload($payload);
+        $complete = [];
+        $unfinished = [];
+        $unfinishedRows = [];
+        foreach (($payload['top5'] ?? []) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $state = $this->evaluationRowState($row);
+            if ($state['filled'] === []) {
+                continue;
+            }
+            if ($state['missing'] !== []) {
+                $name = trim((string) ($row['game_name'] ?? ''));
+                if ($name === '') {
+                    $name = trim((string) ($row['competitor'] ?? ''));
+                }
+                $unfinished[] = $name !== '' ? $name : 'a row';
+                $unfinishedRows[] = $row;
+
+                continue;
+            }
+            $complete[] = $row;
+        }
+        $top5 = [];
+        $nextRank = 1;
+        foreach (array_merge($complete, $unfinishedRows) as $row) {
+            $top5[(string) $nextRank] = $row;
+            $nextRank++;
+        }
+        $payload['top5'] = $top5;
         $errors = [];
-        foreach ($this->incompleteEvaluationRows($payload) as $rank => $missing) {
-            $labels = array_map(fn (string $field) => $this->evaluationFieldLabel($field), $missing);
-            $errors[] = 'Row '.$rank.' is incomplete. Please fill in: '.implode(', ', $labels).'.';
-        }
-        if ($errors !== []) {
-            throw new InvalidArgumentException(implode(' ', $errors));
-        }
-        if ($this->completeEvaluationRowCount($payload) < 1) {
+        if ($complete === [] && $unfinishedRows === []) {
             Ice2027Evaluation::query()
                 ->where('user_ID', $userId)
                 ->where('event_ID', $this->eventId())
                 ->delete();
 
             return 'Evaluation cleared.';
+        }
+        if ($complete === []) {
+            Ice2027Evaluation::query()->updateOrCreate(
+                ['user_ID' => $userId, 'event_ID' => $this->eventId()],
+                $this->withLegacyEvent('ice2027_evaluations', [
+                    'payload' => $payload,
+                    'submitted_at' => now(),
+                ]),
+            );
+
+            return 'No complete rows were stored. Left unfinished: '.implode(', ', $unfinished).'.';
         }
         $seenGames = [];
         $catalogById = [];
@@ -2531,7 +2618,18 @@ class Ice2027Service
             ]),
         );
 
-        return 'Evaluation saved.';
+        $saved = count($complete);
+        $message = 'Evaluation saved. '.$saved.' complete '.($saved === 1 ? 'row' : 'rows').' stored.';
+        if ($saved < self::EVAL_REQUIRED_ROWS) {
+            $message .= ' '.$saved.' of '.self::EVAL_REQUIRED_ROWS.' complete rows, so this evaluation is not done yet.';
+        } else {
+            $message .= ' This evaluation counts as done.';
+        }
+        if ($unfinished !== []) {
+            $message .= ' Left unfinished: '.implode(', ', $unfinished).'.';
+        }
+
+        return $message;
     }
 
     public function hasEvaluation(int $userId): bool
@@ -2757,7 +2855,11 @@ class Ice2027Service
                 $row['competitor_ID'] = 0;
             }
             $clean = $this->sanitizeEvalRow($row, $ctx['list']);
-            $clean['is_new_product'] = ((int) ($clean['game_ID'] ?? 0) < 1 && $this->evaluationIsNewProduct($row)) ? 1 : 0;
+            $wasNew = $this->evaluationIsNewProduct($row);
+            $clean['is_new_product'] = $wasNew ? 1 : 0;
+            if ($wasNew) {
+                $clean['game_ID'] = 0;
+            }
             $top5[(string) $rank] = $clean;
             $rank++;
             if ($rank > self::EVAL_MAX_ROWS) {
@@ -2854,7 +2956,7 @@ class Ice2027Service
                 $competitorName = (string) $ctx['competitors'][$competitorId]['name'];
             }
         }
-        if ($gameId < 1 && $gameName !== '' && $competitorId > 0) {
+        if ($gameId < 1 && $gameName !== '' && $competitorId > 0 && empty($product['is_new_product'])) {
             foreach ($ctx['games'] as $id => $game) {
                 if ((int) $game['competitor_ID'] === $competitorId && strcasecmp(trim((string) $game['name']), $gameName) === 0) {
                     $gameId = (int) $id;
@@ -3274,10 +3376,19 @@ class Ice2027Service
         }
 
         $byCriterion = [];
+        $topRated = [];
         foreach (self::EVAL_CRITERIA as $field => $label) {
             $best = null;
+            $live = null;
             foreach ($displayGames as $game) {
-                if (empty($game['has_official'])) {
+                if ((int) ($game['ratings'] ?? 0) >= self::TOP_RATED_MIN_RATINGS) {
+                    $score = (float) ($game['averages'][$field] ?? 0);
+                    $liveScore = $live === null ? -1 : (float) ($live['averages'][$field] ?? 0);
+                    if ($live === null || $score > $liveScore) {
+                        $live = $game;
+                    }
+                }
+                if ((int) ($game['ratings'] ?? 0) < 1) {
                     continue;
                 }
                 if ($best === null || $game['averages'][$field] > $best['averages'][$field]) {
@@ -3285,6 +3396,7 @@ class Ice2027Service
                 }
             }
             $byCriterion[$field] = $best;
+            $topRated[$field] = $live;
         }
 
         $byType = [];
@@ -3338,6 +3450,8 @@ class Ice2027Service
             'games' => $displayGames,
             'official' => $official,
             'by_criterion' => $byCriterion,
+            'top_rated' => $topRated,
+            'top_rated_min' => self::TOP_RATED_MIN_RATINGS,
             'by_type' => array_values($byType),
             'ratings' => $displayRatings,
             'photo_games' => $photoIndex['games'],

@@ -59,6 +59,17 @@ function votesLabel(game: IceDashboardGame): string {
   return label
 }
 
+function bestTitle(field: string): string {
+  if (field === 'graphic') return 'Best graphic'
+  if (field === 'sound') return 'Best sound'
+  if (field === 'theme') return 'Best theme'
+  if (field === 'mechanics') return 'Best mechanics'
+  if (field === 'entertainment') return 'Best entertainment'
+  if (field === 'innovation') return 'Best innovation'
+  if (field === 'potential') return 'Best potential'
+  return 'Best overall'
+}
+
 function questionnaireTypeLabel(type: string, gameTypes?: Record<string, string>): string {
   return gameTypes?.[type] ?? (type !== '' ? type : '—')
 }
@@ -309,6 +320,11 @@ export default function Ice2027DashboardPage() {
   const assigned = payload?.assigned ?? []
   const newProducts = payload?.new_products ?? []
   const isQuestionnaire = view === 'questionnaire'
+  const fullDashboard = payload?.full !== false
+  const minRatings = payload?.top_rated_min ?? 3
+  const thresholdPct = payload?.stats.threshold_pct ?? payload?.threshold_pct ?? 50
+  const teamPool = payload?.stats.team_pool ?? payload?.team_pool ?? 0
+  const thresholdVotes = Math.ceil((teamPool * thresholdPct) / 100)
 
   useEffect(() => {
     document.title = `${eventName} ${t('pages.ranking', 'Ranking dashboard')} | MERKURflow`
@@ -365,12 +381,36 @@ export default function Ice2027DashboardPage() {
             title={`${eventName} dashboard`}
           >
             {isQuestionnaire
-              ? 'Assigned competitor games and new products from questionnaires. Pictures are listed in the table at the bottom.'
-              : `Official ranking uses scouting-team average and overall voted % after ${payload?.stats.threshold_pct ?? 50}% turnout. Attendant scores are floor opinion and never mix into place.`}
+              ? 'Assigned competitor games and new products. Pictures are in the table at the bottom.'
+              : fullDashboard
+                ? 'This is a live dashboard. The data may change over time. The best game for each rating is first. The full ranking follows.'
+                : 'This is a live dashboard. The data may change over time.'}
           </IceHero>
+          {fullDashboard && !isQuestionnaire ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+              <AppButton size="small" variant="outlined" onClick={() => document.getElementById('best-ratings')?.scrollIntoView({ behavior: 'smooth' })}>
+                Leaders
+              </AppButton>
+              <AppButton size="small" variant="outlined" onClick={() => document.getElementById('score-chart')?.scrollIntoView({ behavior: 'smooth' })}>
+                Score chart
+              </AppButton>
+              <AppButton size="small" variant="outlined" onClick={() => document.getElementById('full-ranking')?.scrollIntoView({ behavior: 'smooth' })}>
+                Full ranking
+              </AppButton>
+              <AppButton size="small" variant="outlined" onClick={() => document.getElementById('person-scores')?.scrollIntoView({ behavior: 'smooth' })}>
+                Every person’s scores
+              </AppButton>
+            </Box>
+          ) : null}
 
-          <IceTabs current="dashboard" attendant admin />
+          <IceTabs
+            current="dashboard"
+            attendant={payload ? Boolean(payload.attendant) : true}
+            admin={Boolean(payload?.admin)}
+            scout={Boolean(payload?.scout) || payload?.full === false}
+          />
 
+          {fullDashboard ? (
           <ToggleButtonGroup
             exclusive
             value={view}
@@ -392,6 +432,7 @@ export default function Ice2027DashboardPage() {
               Questionnaire
             </ToggleButton>
           </ToggleButtonGroup>
+          ) : null}
 
           {failed ? (
             <Alert severity="warning" sx={{ mb: 2 }}>
@@ -401,6 +442,7 @@ export default function Ice2027DashboardPage() {
 
           {payload ? (
             <>
+              {fullDashboard ? (
               <Paper elevation={0} sx={{ mb: 3, p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main', borderRadius: 2 }}>
                 <Box
                   sx={{
@@ -495,6 +537,7 @@ export default function Ice2027DashboardPage() {
                   </Box>
                 </Box>
               </Paper>
+              ) : null}
 
               {isQuestionnaire ? (
                 <>
@@ -565,31 +608,112 @@ export default function Ice2027DashboardPage() {
                 </>
               ) : (
                 <>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, 1fr)' }, gap: 1.5, mb: 3 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(5, 1fr)' }, gap: 1.5, mb: 3 }}>
                     <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
-                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Evaluations submitted</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Team evaluations</Typography>
                       <Typography sx={{ fontWeight: 800, fontSize: 28 }}>{payload.stats.submissions ?? 0}</Typography>
                     </Paper>
                     <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
-                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Complete ratings</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Team ratings</Typography>
                       <Typography sx={{ fontWeight: 800, fontSize: 28 }}>{payload.stats.ratings ?? 0}</Typography>
                     </Paper>
                     <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
                       <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Games ranked</Typography>
                       <Typography sx={{ fontWeight: 800, fontSize: 28 }}>{payload.stats.games ?? 0}</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>
+                        {payload.stats.official_games ?? 0} with {thresholdPct}%+ team votes
+                      </Typography>
                     </Paper>
                     <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
-                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Would play</Typography>
-                      <Typography sx={{ fontWeight: 800, fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>{score(payload.stats.play_pct ?? 0)}%</Typography>
-                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{payload.stats.play_yes ?? 0} yes</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>Floor opinions</Typography>
+                      <Typography sx={{ fontWeight: 800, fontSize: 28 }}>{payload.stats.floor_people ?? payload.stats.floor_ratings ?? 0}</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>{payload.stats.floor_ratings ?? 0} attendant ratings</Typography>
+                    </Paper>
+                    <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{fullDashboard ? 'Turnout' : `${thresholdPct}% of all members`}</Typography>
+                      <Typography sx={{ fontWeight: 800, fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>
+                        {fullDashboard
+                          ? (payload.stats.team_pool ?? 0) > 0
+                            ? `${Math.round(((payload.stats.submissions ?? 0) / (payload.stats.team_pool ?? 1)) * 100)}%`
+                            : '—'
+                          : thresholdVotes}
+                      </Typography>
+                      {!fullDashboard ? (
+                        <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>
+                          {teamPool} members across {payload.team_count ?? 0} team{(payload.team_count ?? 0) === 1 ? '' : 's'}
+                        </Typography>
+                      ) : null}
                     </Paper>
                   </Box>
 
-                  {winner == null ? (
+                  <Paper id="best-ratings" elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                    <IceSectionHead title="Best in each rating" />
+                    <Box sx={{ px: 2.5, pt: 2 }}>
+                      <Typography sx={{ mb: 0.5 }}>This is a live dashboard. The data may change over time.</Typography>
+                      <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>
+                        One card per score. A game is shown only after at least {minRatings} team ratings.
+                        {fullDashboard ? ' Open a card to see who rated that game.' : ''}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ p: 2.5, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+                      {criteria.map(([field, label]) => {
+                        const best = payload.top_rated?.[field]
+                        const heading = bestTitle(field)
+                        const ready = Boolean(best) && (best?.ratings ?? 0) >= minRatings
+                        if (!ready || !best) {
+                          return (
+                            <Paper key={field} variant="outlined" sx={{ p: 2, height: '100%' }}>
+                              <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{heading}</Typography>
+                              <Typography sx={{ color: 'text.secondary' }}>Waiting for {minRatings} team ratings</Typography>
+                              <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 1 }}>
+                                This card fills in when a game has at least {minRatings} team ratings for {label.toLowerCase()}.
+                              </Typography>
+                            </Paper>
+                          )
+                        }
+                        const early = Boolean(best.below_threshold)
+                        const votePct = Math.round(best.vote_pct ?? 0)
+                        const card = (
+                          <Paper
+                            key={field}
+                            variant="outlined"
+                            sx={{ p: 2, height: '100%', cursor: fullDashboard ? 'pointer' : 'default' }}
+                            onClick={fullDashboard ? () => navigate(ice2027DashboardGamePath(best.key, eventSlug)) : undefined}
+                          >
+                            <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{heading}</Typography>
+                            <Typography sx={{ fontWeight: 800 }}>{best.game}</Typography>
+                            <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{best.competitor}</Typography>
+                            <Box sx={{ mt: 1, height: 6, bgcolor: 'action.hover', borderRadius: 999, overflow: 'hidden' }}>
+                              <Box sx={{ height: '100%', width: `${Math.max(8, Math.min(100, ((best.averages[field] ?? 0) / 5) * 100))}%`, bgcolor: 'primary.main' }} />
+                            </Box>
+                            <Typography sx={{ mt: 0.5, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                              {score(best.averages[field] ?? 0)} <Box component="span" sx={{ fontWeight: 500, fontSize: 12 }}>out of 5</Box>
+                            </Typography>
+                            <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>
+                              {best.ratings} team rating{best.ratings === 1 ? '' : 's'}
+                            </Typography>
+                            <Chip
+                              size="small"
+                              color={early ? 'warning' : 'success'}
+                              label={`${early ? 'Early' : 'Firm'} · ${votePct}% of the team`}
+                              sx={{ mt: 0.75 }}
+                            />
+                          </Paper>
+                        )
+                        return card
+                      })}
+                    </Box>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 13, px: 2.5, pb: 2 }}>
+                      Early means fewer than {thresholdPct}% of scouting team members have rated that game.
+                      {fullDashboard ? ' Those games stay in the ranking and are shaded.' : ''}
+                    </Typography>
+                  </Paper>
+
+                  {fullDashboard && winner == null ? (
                     <Alert severity="info" sx={{ mb: 3 }}>
                       No complete evaluation rows yet. Rankings appear here as soon as scouts save a full Top 5 row.
                     </Alert>
-                  ) : (
+                  ) : fullDashboard ? (
                     <>
                       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: 'repeat(3, 1fr)' }, gap: 1.5, mb: 3 }}>
                         <PodiumCard place={1} game={games[0]} />
@@ -637,7 +761,7 @@ export default function Ice2027DashboardPage() {
                         </Paper>
                       ) : null}
 
-                      <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                      <Paper id="score-chart" elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                         <IceSectionHead title="Graphs" />
                         <Box sx={{ p: 2.5 }}>
                           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 4, mb: 4 }}>
@@ -715,26 +839,6 @@ export default function Ice2027DashboardPage() {
                       </Paper>
 
                       <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
-                        <IceSectionHead title="Best by criterion" />
-                        <Box sx={{ p: 2.5, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
-                          {criteria.map(([field, label]) => {
-                            const best = payload.by_criterion?.[field]
-                            if (!best) {
-                              return null
-                            }
-                            return (
-                              <Paper key={field} variant="outlined" sx={{ p: 2, height: '100%' }}>
-                                <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{label}</Typography>
-                                <Typography sx={{ fontWeight: 800 }}>{best.game}</Typography>
-                                <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{best.competitor}</Typography>
-                                <Typography sx={{ mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>{score(best.averages[field] ?? 0)}</Typography>
-                              </Paper>
-                            )
-                          })}
-                        </Box>
-                      </Paper>
-
-                      <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                         <IceSectionHead title="By game type" />
                         <Box sx={{ p: 2.5, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
                           {(payload.by_type ?? []).map((type) => (
@@ -749,7 +853,7 @@ export default function Ice2027DashboardPage() {
                         </Box>
                       </Paper>
 
-                      <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                      <Paper id="full-ranking" elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                         <IceSectionHead title="Game ranking" />
                         <Box sx={{ overflowX: 'auto' }}>
                           <Table size="small" sx={{ minWidth: 1100 }}>
@@ -762,6 +866,7 @@ export default function Ice2027DashboardPage() {
                                 <TableCell>Votes</TableCell>
                                 <TableCell>Voted %</TableCell>
                                 <TableCell>Avg</TableCell>
+                                <TableCell>Floor opinion</TableCell>
                                 <TableCell>Would play</TableCell>
                                 <TableCell>Pictures</TableCell>
                                 {criteria.map(([field, label]) => (
@@ -802,6 +907,9 @@ export default function Ice2027DashboardPage() {
                                     {score(game.vote_pct ?? 0)}%
                                   </TableCell>
                                   <TableCell sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{score(game.average)}</TableCell>
+                                  <TableCell>
+                                    {(game.floor_ratings ?? 0) > 0 ? `${score(game.floor_average ?? 0)} (${game.floor_ratings})` : '—'}
+                                  </TableCell>
                                   <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>
                                     {score(game.play_pct)}%{' '}
                                     <Box component="span" sx={{ color: 'text.secondary' }}>
@@ -823,10 +931,10 @@ export default function Ice2027DashboardPage() {
                         </Box>
                       </Paper>
 
-                      <Paper elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                      <Paper id="person-scores" elevation={0} sx={{ mb: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, bgcolor: 'secondary.main', px: 3, py: 1.5, borderRadius: '0.75rem 0.75rem 0 0' }}>
                           <Typography component="h2" sx={{ color: 'merkur.yellow', fontSize: 18, fontWeight: 800, mr: 'auto', m: 0 }}>
-                            All ratings
+                            Every person’s scores
                           </Typography>
                           <AppTextField
                             size="small"
@@ -846,11 +954,13 @@ export default function Ice2027DashboardPage() {
                                 <TableCell>Competitor</TableCell>
                                 <TableCell>Game</TableCell>
                                 <TableCell>Type</TableCell>
+                                <TableCell>New product</TableCell>
                                 {criteria.map(([field, label]) => (
                                   <TableCell key={field}>{label}</TableCell>
                                 ))}
                                 <TableCell>Avg</TableCell>
                                 <TableCell>Would play</TableCell>
+                                <TableCell>Voted %</TableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -862,6 +972,7 @@ export default function Ice2027DashboardPage() {
                                   <TableCell>{row.competitor}</TableCell>
                                   <TableCell>{row.game}</TableCell>
                                   <TableCell>{payload.game_types?.[row.game_type] ?? (row.game_type || '—')}</TableCell>
+                                  <TableCell>{row.is_new_product ? 'Yes' : 'No'}</TableCell>
                                   {criteria.map(([field]) => (
                                     <TableCell key={field} sx={{ fontVariantNumeric: 'tabular-nums' }}>
                                       {row.scores[field] ?? 0}
@@ -869,6 +980,9 @@ export default function Ice2027DashboardPage() {
                                   ))}
                                   <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{score(row.average)}</TableCell>
                                   <TableCell>{playLabel(row.would_play)}</TableCell>
+                                  <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                                    {row.source === 'attendants' ? '—' : `${score(row.vote_pct ?? 0)}%`}
+                                  </TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
@@ -876,8 +990,9 @@ export default function Ice2027DashboardPage() {
                         </Box>
                       </Paper>
                     </>
-                  )}
+                  ) : null}
 
+                  {fullDashboard ? (
                   <Paper elevation={0} sx={{ mb: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
                     <IceSectionHead title="Pictures by competitor and game" />
                     <Box sx={{ overflowX: 'auto' }}>
@@ -914,6 +1029,7 @@ export default function Ice2027DashboardPage() {
                       </Table>
                     </Box>
                   </Paper>
+                  ) : null}
                 </>
               )}
             </>

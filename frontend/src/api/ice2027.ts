@@ -192,7 +192,7 @@ export const ICE_EVAL_CRITERIA = [
   { key: 'entertainment', label: 'Entertainment' },
   { key: 'innovation', label: 'Innovation' },
   { key: 'potential', label: 'Potential' },
-  { key: 'general', label: 'General' },
+  { key: 'general', label: 'Overall' },
 ] as const
 
 export type IceEvalCriterion = (typeof ICE_EVAL_CRITERIA)[number]['key']
@@ -234,12 +234,14 @@ export type IceStandardProduct = {
   bonus_enhancements_other?: string
   mechanics_description?: string
   key_takeaways?: string
+  key_takeaways_next?: string
   no_of_pots?: string | number
   win_lines?: string
   denomination_currency?: string
   denomination?: string
   denominations?: string[]
   denomination_other?: string
+  denomination_na?: boolean
   bets?: string | number | string[]
   bet_other?: string
   theme?: string
@@ -275,6 +277,7 @@ export type IceScoutProduct = IceStandardProduct &
     is_draft?: boolean
     draft_by?: string
     draft_at?: string
+    filled_by?: number
   }
 
 export type IceQuestionnaireSectioned = {
@@ -324,6 +327,8 @@ export type IceQuestionnairePayload = {
   started?: boolean
   complete?: boolean
   helping?: boolean
+  can_edit?: boolean
+  edit_scope?: 'all' | 'own' | 'none'
   message?: string
 }
 
@@ -805,6 +810,9 @@ export type IceDashboardRating = {
   vote_pct?: number
   team_voters?: number
   team_pool?: number
+  rank?: number
+  submitted_at?: string | null
+  is_new_product?: boolean
 }
 
 export type IceDashboardType = {
@@ -874,6 +882,13 @@ export type IceDashboardPayload = {
   team_pool?: number
   threshold_pct?: number
   by_criterion?: Record<string, IceDashboardGame | null>
+  top_rated?: Record<string, IceDashboardGame | null>
+  top_rated_min?: number
+  full?: boolean
+  scout?: boolean
+  admin?: boolean
+  attendant?: boolean
+  team_count?: number
   by_type?: IceDashboardType[]
   ratings?: IceDashboardRating[]
   photo_games?: IceDashboardPhotoGame[]

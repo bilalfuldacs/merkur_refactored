@@ -61,6 +61,7 @@ export type ProfilePayload = {
   user: AuthUser
   stakes: ProfileStake[]
   logins: ProfileLogin[]
+  own?: boolean
 }
 
 export type ProfileUpdate = {
@@ -98,8 +99,9 @@ export function logout(): Promise<void> {
   })
 }
 
-export function getMyProfile(): Promise<ProfilePayload> {
-  return apiRequest<ProfilePayload>('/me/profile')
+export function getMyProfile(personId?: number): Promise<ProfilePayload> {
+  const query = personId && personId > 0 ? `?p=${personId}` : ''
+  return apiRequest<ProfilePayload>(`/me/profile${query}`)
 }
 
 export async function getMe(): Promise<AuthUser> {

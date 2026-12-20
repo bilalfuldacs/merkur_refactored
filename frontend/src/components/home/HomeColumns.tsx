@@ -201,6 +201,16 @@ export function HomeColumns() {
             itemKey="field-trials"
             onOpen={() => navigate(APP_PATHS.fieldTrials)}
           />
+          <MiniAppCard
+            item={{
+              ID: -1,
+              title: t('nav.globalOverview', 'Global Overview'),
+              color: '#009fe2',
+              name: 'business-development',
+            }}
+            itemKey="business-development"
+            onOpen={() => navigate(APP_PATHS.businessDevelopment)}
+          />
           {dashboard.reports.map((item) => (
             <MiniAppCard
               key={item.ID}
@@ -222,6 +232,50 @@ export function HomeColumns() {
             />
           ))}
         </MiniCardGrid>
+
+        <Box
+          component="button"
+          type="button"
+          onClick={() => navigate(APP_PATHS.profile)}
+          sx={{
+            border: '1px solid rgba(255,255,255,0.7)',
+            borderRadius: 1,
+            px: 1.25,
+            py: 0.5,
+            mb: 1.5,
+            fontWeight: 700,
+            bgcolor: 'transparent',
+            color: 'inherit',
+            cursor: 'pointer',
+            font: 'inherit',
+          }}
+        >
+          {user?.name_COMBINED || user?.firstname || t('pages.profile', 'My Profile')}
+          <ChevronRightIcon sx={{ fontSize: 18, ml: 0.5, verticalAlign: 'middle' }} />
+        </Box>
+        <Typography sx={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, mb: 1.5, mt: -1 }}>
+          {typeof user?.role === 'object' ? user.role?.name : ''}
+        </Typography>
+        <MiniCardGrid>
+          <MiniAppCard
+            item={{ ID: -2, title: 'Docs', color: '#E83181', name: 'docs' }}
+            itemKey="docs"
+            onOpen={() => navigate(APP_PATHS.docs)}
+          />
+          <MiniAppCard
+            item={{ ID: -3, title: 'MERKURiosity', color: '#E83181', name: 'merkuriosity' }}
+            itemKey="merkuriosity"
+            onOpen={() => navigate(APP_PATHS.merkuriosity)}
+          />
+          <MiniAppCard
+            item={{ ID: -4, title: 'Help & FAQ', color: '#E83181', name: 'help' }}
+            itemKey="help"
+            onOpen={() => navigate(APP_PATHS.help)}
+          />
+        </MiniCardGrid>
+        <Typography sx={{ textAlign: 'center', mt: 1, mb: 2 }}>
+          <Box component="strong">Product Management will gladly support you</Box> with any questions you may have regarding MERKURflow.
+        </Typography>
       </Box>
 
       <FeedPane sx={{ order: { xs: 2, lg: 3 } }}>

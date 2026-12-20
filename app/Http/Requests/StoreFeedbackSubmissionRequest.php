@@ -34,10 +34,10 @@ class StoreFeedbackSubmissionRequest extends FormRequest
             'feedback_type' => ['required', Rule::in(FeedbackSubmission::TYPES)],
             'related_area' => ['nullable', 'string', 'max:150'],
             'subject' => ['required', 'string', 'max:200'],
-            'description' => ['required', 'string', 'max:1200'],
-            'expected_impact' => ['nullable', 'string'],
+            'description' => ['required', 'string', 'max:3000'],
+            'expected_impact' => ['nullable', 'string', 'max:1200'],
             'priority' => ['nullable', Rule::in(FeedbackSubmission::PRIORITIES)],
-            'screenshot' => ['nullable', 'file', 'image', 'max:2048', 'mimes:png,jpg,jpeg,webp,gif'],
+            'screenshot' => ['nullable', 'file', 'max:5120', 'mimes:pdf,doc,docx,png,jpg,jpeg,txt'],
         ];
     }
 }

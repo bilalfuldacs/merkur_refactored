@@ -76,6 +76,8 @@ export default function FeedbackPage() {
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -159,12 +161,19 @@ export default function FeedbackPage() {
       if (status && item.status !== status) {
         return false
       }
+      const submitted = (item.submitted_at ?? '').slice(0, 10)
+      if (fromDate && submitted && submitted < fromDate) {
+        return false
+      }
+      if (toDate && submitted && submitted > toDate) {
+        return false
+      }
       if (!needle) {
         return true
       }
       return `${item.subject} ${item.description} ${item.reference}`.toLowerCase().includes(needle)
     })
-  }, [items, query, status])
+  }, [fromDate, items, query, status, toDate])
 
   const empty = (items?.length ?? 0) === 0
 
@@ -251,6 +260,10 @@ export default function FeedbackPage() {
               status={status}
               onQueryChange={setQuery}
               onStatusChange={setStatus}
+              fromDate={fromDate}
+              toDate={toDate}
+              onFromDateChange={setFromDate}
+              onToDateChange={setToDate}
               onSelect={openItem}
             />
           )}

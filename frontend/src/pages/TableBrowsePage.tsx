@@ -41,6 +41,25 @@ function creatingFromSearch(): boolean {
   return new URLSearchParams(window.location.search).get('new') === '1'
 }
 
+function searchFromLocation(): string {
+  return new URLSearchParams(window.location.search).get('q') ?? ''
+}
+
+function communityFromSearch(): boolean {
+  return new URLSearchParams(window.location.search).get('cs') === '1'
+}
+
+function createPrefillFromSearch(): Record<string, unknown> | undefined {
+  const params = new URLSearchParams(window.location.search)
+  const field = params.get('ppf')
+  const value = params.get('ppv')
+  if (!field || value === null || value === '') {
+    return undefined
+  }
+  const numeric = Number(value)
+  return { [field]: Number.isInteger(numeric) && String(numeric) === value ? numeric : value }
+}
+
 export function TableBrowsePage({ table }: { table: string }) {
   // Routing paths (frontend URL and backend API route for this table)
   const config = tablePageConfig(table)
@@ -60,10 +79,10 @@ export function TableBrowsePage({ table }: { table: string }) {
   const [missing, setMissing] = useState(false)
 
   // Text while typing in the search box (does not trigger API call yet)
-  const [searchDraft, setSearchDraft] = useState('')
+  const [searchDraft, setSearchDraft] = useState(() => searchFromLocation())
 
   // Active search query sent to the backend (set when pressing Enter or clicking Find)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => searchFromLocation())
 
   // Current page number for pagination (starts at page 1)
   const [page, setPage] = useState(1)
@@ -123,8 +142,9 @@ export function TableBrowsePage({ table }: { table: string }) {
     setSchema(null)
     setPayload(null)
     setPage(1)
-    setSearchDraft('')
-    setSearchQuery('')
+    const queryText = searchFromLocation()
+    setSearchDraft(queryText)
+    setSearchQuery(queryText)
     setMissing(false)
 
     void getTableView(config.table)
@@ -150,9 +170,9 @@ export function TableBrowsePage({ table }: { table: string }) {
   useEffect(() => {
     if (schema && creating && !schema.canEdit) {
       setCreating(false)
-      navigate(config.path, { replace: true })
+      navigate(browsePath(), { replace: true })
     }
-  }, [schema, creating, config.path, navigate])
+  }, [schema, creating, config.path, navigate, searchQuery])
 
   // Effect 4: Fetches table rows whenever page, search query, filters, or listEpoch change
   useEffect(() => {
@@ -220,7 +240,22 @@ export function TableBrowsePage({ table }: { table: string }) {
   }
 
   // Exports the table data into CSV, XLSX, PDF, or opens print preview
-  async function handleExport(format: TableExportFormat, preview?: Window | null) {
+  function browsePath(extra: Record<string, string> = {}) {
+    const params = new URLSearchParams()
+    if (searchQuery) {
+      params.set('q', searchQuery)
+    }
+    if (communityFromSearch()) {
+      params.set('cs', '1')
+    }
+    for (const [key, value] of Object.entries(extra)) {
+      params.set(key, value)
+    }
+    const text = params.toString()
+    return text ? `${config.path}?${text}` : config.path
+  }
+
+  async function handleExport(format: TableExportFormat, preview?: Window | null, all = false) {
     if (!applied) {
       preview?.close()
       return
@@ -230,11 +265,13 @@ export function TableBrowsePage({ table }: { table: string }) {
     try {
       const query = toListQuery(applied)
       await exportTable(config.table, format, {
-        sort_by: query.sort_by,
-        sort_dir: query.sort_dir,
-        sort_by2: query.sort_by2,
-        sort_dir2: query.sort_dir2,
-        columns: format === 'csv' || format === 'xlsx' ? undefined : applied.visibleColumns,
+        q: all ? undefined : searchQuery || undefined,
+        all,
+        sort_by: all ? undefined : query.sort_by,
+        sort_dir: all ? undefined : query.sort_dir,
+        sort_by2: all ? undefined : query.sort_by2,
+        sort_dir2: all ? undefined : query.sort_dir2,
+        columns: all || format === 'csv' || format === 'xlsx' ? undefined : applied.visibleColumns,
         preview,
       })
     } catch (caught) {
@@ -250,7 +287,7 @@ export function TableBrowsePage({ table }: { table: string }) {
   function openRecord(id: number) {
     setCreating(false)
     setRecordId(id)
-    navigate(`${config.path}?id=${id}`, { replace: true })
+    navigate(browsePath({ id: String(id) }), { replace: true })
   }
 
   // Opens the blank "Create New Item" popup dialog (only if user has edit permission)
@@ -262,7 +299,7 @@ export function TableBrowsePage({ table }: { table: string }) {
     setRecordId(null)
     setCreating(true)
     setLinkedCreateOpen(false)
-    navigate(config.path, { replace: true })
+    navigate(browsePath(), { replace: true })
   }
 
   function openLinkedCreate() {
@@ -273,14 +310,14 @@ export function TableBrowsePage({ table }: { table: string }) {
     setRecordId(null)
     setCreating(false)
     setLinkedCreateOpen(true)
-    navigate(config.path, { replace: true })
+    navigate(browsePath(), { replace: true })
   }
 
   // Closes the popup dialog and cleans up "?id=..." from the URL
   function closeRecord() {
     setRecordId(null)
     setCreating(false)
-    navigate(config.path, { replace: true })
+    navigate(browsePath(), { replace: true })
   }
 
   // Opens a linked relation (in same modal if same table, or navigates to the related table)
@@ -462,6 +499,8 @@ export function TableBrowsePage({ table }: { table: string }) {
           schema={schema}
           recordId={recordId}
           creating={creating}
+          initialValues={creating ? createPrefillFromSearch() : undefined}
+          startOnCommunity={!creating && recordId !== null && communityFromSearch()}
           onClose={closeRecord}
           onSaved={() => setListEpoch((current) => current + 1)}
           onCreated={openRecord}

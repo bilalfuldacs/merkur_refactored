@@ -48,6 +48,9 @@ export type FeedbackInput = {
   subject: string
   description: string
   related_area: string
+  department?: string
+  expected_impact?: string
+  priority?: string
   screenshot?: File | null
 }
 
@@ -134,6 +137,15 @@ export async function createFeedback(input: FeedbackInput): Promise<FeedbackSubm
   form.append('subject', input.subject)
   form.append('description', input.description)
   form.append('related_area', input.related_area)
+  if (input.department) {
+    form.append('department', input.department)
+  }
+  if (input.expected_impact) {
+    form.append('expected_impact', input.expected_impact)
+  }
+  if (input.priority) {
+    form.append('priority', input.priority)
+  }
   if (input.screenshot) {
     form.append('screenshot', input.screenshot)
   }

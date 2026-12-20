@@ -75,7 +75,7 @@ export function installationsReportPath(versionId: number): string {
 export function ice2027QuestionnairePath(
   competitorId: number,
   eventSlug?: string,
-  options?: { draft?: string; fill?: boolean; edit?: string },
+  options?: { draft?: string; fill?: boolean; edit?: string; add?: boolean; view?: boolean },
 ): string {
   const query = new URLSearchParams()
   query.set('c', String(competitorId))
@@ -91,16 +91,31 @@ export function ice2027QuestionnairePath(
   if (options?.edit) {
     query.set('edit', options.edit)
   }
+  if (options?.add) {
+    query.set('add', '1')
+  }
+  if (options?.view) {
+    query.set('view', '1')
+  }
   return `${APP_PATHS.ice2027}?${query.toString()}`
 }
 
-export function ice2027EvaluationPath(competitorId?: number, eventSlug?: string): string {
+export function ice2027EvaluationPath(
+  competitorId?: number,
+  eventSlug?: string,
+  options?: { gameId?: number; gameName?: string },
+): string {
   const query = new URLSearchParams()
   if (competitorId && competitorId > 0) {
     query.set('c', String(competitorId))
   }
   if (eventSlug) {
     query.set('e', eventSlug)
+  }
+  if (options?.gameId && options.gameId > 0) {
+    query.set('g', String(options.gameId))
+  } else if (options?.gameName) {
+    query.set('game', options.gameName)
   }
   const suffix = query.toString()
   return suffix === '' ? APP_PATHS.ice2027Evaluation : `${APP_PATHS.ice2027Evaluation}?${suffix}`
@@ -138,7 +153,10 @@ export function ice2027HubPath(eventSlug?: string, tab?: 'mine' | 'covered'): st
   return suffix === '' ? APP_PATHS.ice2027 : `${APP_PATHS.ice2027}?${suffix}`
 }
 
-export function ice2027OpenQuestionnairePath(eventSlug?: string, options?: { draft?: string; edit?: string }): string {
+export function ice2027OpenQuestionnairePath(
+  eventSlug?: string,
+  options?: { draft?: string; edit?: string; add?: boolean; competitor?: string },
+): string {
   const query = new URLSearchParams()
   query.set('open', '1')
   if (eventSlug) {
@@ -149,6 +167,12 @@ export function ice2027OpenQuestionnairePath(eventSlug?: string, options?: { dra
   }
   if (options?.edit) {
     query.set('edit', options.edit)
+  }
+  if (options?.add) {
+    query.set('add', '1')
+  }
+  if (options?.competitor) {
+    query.set('competitor', options.competitor)
   }
   return `${APP_PATHS.ice2027}?${query.toString()}`
 }

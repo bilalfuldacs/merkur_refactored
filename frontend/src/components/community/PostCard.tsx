@@ -33,6 +33,7 @@ export function PostCard({
   onBookmark,
   onEdit,
   onDelete,
+  startOpen = false,
 }: {
   post: CommunityPost
   people: MentionablePerson[]
@@ -42,13 +43,14 @@ export function PostCard({
   onBookmark: () => void
   onEdit: (note: string) => Promise<void>
   onDelete: () => Promise<void>
+  startOpen?: boolean
 }) {
   const { t } = useI18n()
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(stripPostHtml(post.note))
   const [saving, setSaving] = useState(false)
-  const [openReplies, setOpenReplies] = useState(false)
+  const [openReplies, setOpenReplies] = useState(startOpen)
   const [comments, setComments] = useState<CommunityComment[] | null>(null)
   const [reply, setReply] = useState('')
   const [sending, setSending] = useState(false)
@@ -63,6 +65,12 @@ export function PostCard({
     setDraft(stripPostHtml(post.note))
     setEditing(false)
   }, [post.ID, post.note])
+
+  useEffect(() => {
+    if (startOpen) {
+      setOpenReplies(true)
+    }
+  }, [startOpen, post.ID])
 
   useEffect(() => {
     if (!openReplies || comments !== null) {

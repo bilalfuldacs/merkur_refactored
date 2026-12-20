@@ -319,8 +319,14 @@ export default function Ice2027AdminPage() {
                   }
                 />
                 <Box sx={{ p: 2.5 }}>
-                  <Typography sx={{ color: 'text.secondary', mb: 2 }}>
-                    Team members with a missing questionnaire or an unfinished Top 5 (less than 5 games) can be emailed at their company login address.
+                  <Typography sx={{ color: 'text.secondary', mb: 1 }}>
+                    Team members with a missing questionnaire or an unfinished Top 5 (less than 5 games) can be emailed at their company login address. Schedule this on the server for about 07:00 each morning.
+                  </Typography>
+                  <Typography component="code" sx={{ display: 'block', mb: 1, fontSize: 13 }}>
+                    0 7 * * * php artisan scout:remind
+                  </Typography>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>
+                    Optional HTTP cron: add SCOUT_REMIND_TOKEN to .env, then call /api/scout/remind?token=… daily.
                   </Typography>
                   <Table size="small">
                     <TableHead>

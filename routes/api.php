@@ -73,6 +73,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::patch('/me', [AuthController::class, 'update']);
     Route::post('/me/password', [AuthController::class, 'password']);
     Route::get('/me/avatar', [AuthController::class, 'avatar']);
+    Route::get('/users/{user}/avatar', [AuthController::class, 'userAvatar'])->whereNumber('user');
     Route::post('/me/avatar', [AuthController::class, 'uploadAvatar']);
     Route::delete('/me/avatar', [AuthController::class, 'destroyAvatar']);
     Route::post('/logout', [AuthController::class, 'destroy']);
@@ -91,6 +92,18 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/business-development/update-market', [BusinessDevelopmentController::class, 'updateMarket']);
     Route::post('/business-development/create-segment', [BusinessDevelopmentController::class, 'createSegment']);
     Route::post('/business-development/update-segment', [BusinessDevelopmentController::class, 'updateSegment']);
+    Route::get('/business-development/{table}/{id}/assets', [BusinessDevelopmentController::class, 'assets'])
+        ->where('table', 'bd_markets|bd_segments')
+        ->whereNumber('id');
+    Route::post('/business-development/{table}/{id}/assets', [BusinessDevelopmentController::class, 'storeAsset'])
+        ->where('table', 'bd_markets|bd_segments')
+        ->whereNumber('id');
+    Route::get('/business-development/{table}/{id}/assets/file', [BusinessDevelopmentController::class, 'assetFile'])
+        ->where('table', 'bd_markets|bd_segments')
+        ->whereNumber('id');
+    Route::get('/business-development/{table}/{id}/history', [BusinessDevelopmentController::class, 'history'])
+        ->where('table', 'bd_markets|bd_segments')
+        ->whereNumber('id');
     Route::get('/field-trials', [FieldTrialController::class, 'tree']);
     Route::get('/field-trials/market', [FieldTrialController::class, 'market']);
     Route::get('/field-trials/options', [FieldTrialController::class, 'options']);
@@ -156,6 +169,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
     Route::apiResource('users', UserController::class);
     Route::apiResource('roles', RoleController::class);
+    Route::get('products/panorama/resolve', [ProductPanoramaController::class, 'resolveLink']);
     Route::get('products/panorama', [ProductPanoramaController::class, 'index']);
     Route::get('products/panorama/{version}', [ProductPanoramaController::class, 'show']);
     Route::get('products/games-list/{version}', [ProductGamesListController::class, 'show'])
@@ -167,6 +181,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('releases/{release}/information-sheet', [ReleaseInformationSheetController::class, 'show'])
         ->whereNumber('release');
     Route::get('roadmap', [RoadmapController::class, 'index']);
+    Route::get('roadmap/analyst-data', [RoadmapController::class, 'analystData']);
     Route::get('sih-roadmap', [SihRoadmapController::class, 'index']);
     Route::post('sih-roadmap/milestones', [SihRoadmapController::class, 'store']);
     Route::patch('sih-roadmap/milestones/{milestone}', [SihRoadmapController::class, 'update'])->whereNumber('milestone');

@@ -27,13 +27,19 @@ import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
+import { apiFile } from '@/api'
 import {
+  bdAssetFilePath,
   createBdMarket,
   createBdSegment,
+  getBdAssets,
+  getBdHistory,
   getBusinessDevelopment,
+  uploadBdAsset,
   updateBdMarket,
   updateBdSegment,
 } from '@/api/businessDevelopment'
+import type { BdAssetFile } from '@/api/businessDevelopment'
 import type {
   BdJurisdiction,
   BdMarket,
@@ -99,6 +105,19 @@ function geometryPath(geometry: GeoFeature['geometry']): string {
     return (geometry.coordinates as number[][][]).map(ring).join('')
   }
   return (geometry.coordinates as number[][][][]).flatMap((polygon) => polygon.map(ring)).join('')
+}
+
+function segmentShare(markets: number, total: number): string {
+  if (total === 0) return 'No markets linked'
+  if (markets === total) return `${total} market${total === 1 ? '' : 's'}`
+  return `${markets} of ${total} markets`
+}
+
+function historyLine(row: Record<string, unknown>): string {
+  if (row.field) {
+    return `${String(row.field)}: ${String(row.from ?? '—')} → ${String(row.to ?? '—')} (${String(row.mod_date ?? '')})`
+  }
+  return `${String(row.mod_date ?? row.revision ?? '')} ${String(row.name ?? '')}`
 }
 
 function presenceColor(code: BdPresenceCode): string {
@@ -185,6 +204,10 @@ export default function BusinessDevelopmentPage() {
   const drag = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null)
   const [marketForm, setMarketForm] = useState<MarketFormState | null>(null)
   const [segmentForm, setSegmentForm] = useState<{ id?: number; name: string } | null>(null)
+  const [marketTab, setMarketTab] = useState<'form' | 'assets' | 'history'>('form')
+  const [segmentTab, setSegmentTab] = useState<'form' | 'assets' | 'history'>('form')
+  const [bdAssets, setBdAssets] = useState<BdAssetFile[]>([])
+  const [bdHistory, setBdHistory] = useState<Record<string, unknown>[]>([])
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [tip, setTip] = useState<{ market: BdMarket | null; left: number; top: number } | null>(null)
@@ -286,12 +309,8 @@ export default function BusinessDevelopmentPage() {
   }
 
   function openMarket(market: BdMarket) {
-    if (!payload?.mayEdit) {
-      const first = market.jurisdictionIds[0]
-      if (first) navigate(marketReportPath(first))
-      return
-    }
     setFormError(null)
+    setMarketTab('form')
     setMarketForm({
       id: market.id,
       name: market.country,
@@ -341,7 +360,7 @@ export default function BusinessDevelopmentPage() {
 
   async function submitMarket(event: FormEvent) {
     event.preventDefault()
-    if (!marketForm) return
+    if (!marketForm || !payload?.mayEdit) return
     setSaving(true)
     setFormError(null)
     try {
@@ -359,7 +378,7 @@ export default function BusinessDevelopmentPage() {
 
   async function submitSegment(event: FormEvent) {
     event.preventDefault()
-    if (!segmentForm) return
+    if (!segmentForm || !payload?.mayEdit) return
     setSaving(true)
     setFormError(null)
     try {
@@ -455,17 +474,23 @@ export default function BusinessDevelopmentPage() {
               <Typography sx={{ opacity: 0.8 }}>{notes[view]}</Typography>
             </Box>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-              {payload.mayEdit ? (
+              {payload.mayEdit && view !== 'definitions' ? (
                 <Button
                   variant="contained"
                   startIcon={<AddIcon />}
                   onClick={() => {
                     setFormError(null)
+                    if (view === 'segments') {
+                      setSegmentTab('form')
+                      setSegmentForm({ name: '' })
+                      return
+                    }
+                    setMarketTab('form')
                     setMarketForm(emptyMarketForm(payload))
                   }}
                   sx={{ bgcolor: merkurColors.yellow, color: merkurColors.blue, fontWeight: 800, '&:hover': { bgcolor: '#e6b800' } }}
                 >
-                  Add market
+                  {view === 'segments' ? 'Add segment' : 'Add market'}
                 </Button>
               ) : null}
               <ToggleButtonGroup
@@ -520,7 +545,8 @@ export default function BusinessDevelopmentPage() {
                 <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
                   <Box>
                     <Typography variant="h6" sx={{ fontWeight: 800, mb: 0.5 }}>Global market map</Typography>
-                    <Typography color="text.secondary" sx={{ fontSize: 13 }}>Hover a country for status and segments. Click a market to open it.</Typography>
+                    <Typography color="text.secondary" sx={{ fontSize: 13 }}>Hover a country to highlight it and see its status, active segments, and possible segments. Click a country to open it.</Typography>
+                    <Typography color="text.secondary" sx={{ fontSize: 13, mt: 0.5 }}>Dots follow the eight place types. No-Go markets show none.</Typography>
                   </Box>
                   <Box sx={{ display: 'flex', gap: 1 }}>
                     <Button size="small" variant="outlined" onClick={() => setScale((s) => Math.min(4, s * 1.2))}>+</Button>
@@ -666,6 +692,9 @@ export default function BusinessDevelopmentPage() {
               <Typography color="text.secondary" sx={{ mb: 1, fontSize: 13 }}>
                 {filteredMarkets.length} {filteredMarkets.length === 1 ? 'market' : 'markets'}
               </Typography>
+              <Typography color="text.secondary" sx={{ mb: 1, fontSize: 13 }}>
+                Dots follow the eight place types. No-Go markets show none.
+              </Typography>
               <Paper elevation={0} sx={{ border: '1px solid', borderColor: 'divider', overflow: 'auto' }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
@@ -764,7 +793,7 @@ export default function BusinessDevelopmentPage() {
                 sx={{ mb: 2 }}
               >
                 {payload.regionSegments.map((region) => (
-                  <Tab key={region.code} value={region.code} label={region.name} />
+                  <Tab key={region.code} value={region.code} label={`${region.name} · ${region.segments.filter((s) => s.presence === 'present').length} present`} />
                 ))}
               </Tabs>
               {selectedRegionSegments ? (
@@ -775,7 +804,7 @@ export default function BusinessDevelopmentPage() {
                       <Typography variant="h5" sx={{ fontWeight: 800 }}>{selectedRegionSegments.name}</Typography>
                       <Box sx={{ textAlign: 'right' }}>
                         <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
-                          {selectedRegionSegments.segments.filter((s) => s.presence !== 'absent').length}
+                          {selectedRegionSegments.segments.filter((s) => s.presence === 'present').length}
                         </Typography>
                         <Typography color="text.secondary" sx={{ fontSize: 12 }}>present</Typography>
                       </Box>
@@ -791,11 +820,11 @@ export default function BusinessDevelopmentPage() {
                             p: 1.25,
                             borderRadius: 1,
                             bgcolor: segment.presence === 'absent' ? 'transparent' : 'action.hover',
-                            cursor: payload.mayEdit ? 'pointer' : 'default',
+                            cursor: 'pointer',
                           }}
                           onClick={() => {
-                            if (!payload.mayEdit) return
                             setFormError(null)
+                            setSegmentTab('form')
                             setSegmentForm({ id: segment.id, name: segment.name })
                           }}
                         >
@@ -804,8 +833,7 @@ export default function BusinessDevelopmentPage() {
                             <Typography sx={{ fontWeight: 700 }}>{segment.name}</Typography>
                           </Box>
                           <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                            {payload.presence[segment.presence] || segment.presence}
-                            {segment.total > 0 ? ` · ${segment.total}` : ''}
+                            {segmentShare(segment.markets, segment.total)}
                           </Typography>
                         </Box>
                       ))}
@@ -816,6 +844,7 @@ export default function BusinessDevelopmentPage() {
                         startIcon={<AddIcon />}
                         onClick={() => {
                           setFormError(null)
+                          setSegmentTab('form')
                           setSegmentForm({ name: '' })
                         }}
                       >
@@ -824,27 +853,34 @@ export default function BusinessDevelopmentPage() {
                     ) : null}
                   </Paper>
                   <Paper elevation={0} sx={{ p: 2.5, border: '1px solid', borderColor: 'divider', overflow: 'auto' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Markets in this region</Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>All regions</Typography>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
-                          <TableCell>Market</TableCell>
-                          <TableCell>Status</TableCell>
-                          <TableCell>Segments</TableCell>
+                          <TableCell>Place type</TableCell>
+                          {payload.regionSegments.map((region) => (
+                            <TableCell key={region.code}>{region.name}</TableCell>
+                          ))}
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {payload.markets
-                          .filter((market) => market.region === selectedRegionSegments.code)
-                          .map((market) => (
-                            <TableRow key={market.id} hover sx={{ cursor: 'pointer' }} onClick={() => openMarket(market)}>
-                              <TableCell sx={{ fontWeight: 700 }}>{market.country}</TableCell>
-                              <TableCell>
-                                <Chip size="small" label={statusOf(market.status)?.label ?? market.status} sx={{ bgcolor: statusOf(market.status)?.color, color: '#fff', fontWeight: 700 }} />
-                              </TableCell>
-                              <TableCell>{market.segments.filter((s) => s.presence !== 'absent').map((s) => s.name).join(', ') || '—'}</TableCell>
-                            </TableRow>
-                          ))}
+                        {payload.segmentOptions.map((option) => (
+                          <TableRow key={option.id} hover sx={{ cursor: 'pointer' }} onClick={() => {
+                            setFormError(null)
+                            setSegmentTab('form')
+                            setSegmentForm({ id: option.id, name: option.name })
+                          }}>
+                            <TableCell sx={{ fontWeight: 700 }}>{option.name}</TableCell>
+                            {payload.regionSegments.map((region) => {
+                              const cell = region.segments.find((segment) => segment.id === option.id)
+                              return (
+                                <TableCell key={region.code}>
+                                  <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: presenceColor(cell?.presence ?? 'absent') }} />
+                                </TableCell>
+                              )
+                            })}
+                          </TableRow>
+                        ))}
                       </TableBody>
                     </Table>
                   </Paper>
@@ -854,7 +890,12 @@ export default function BusinessDevelopmentPage() {
           ) : null}
 
           {view === 'definitions' ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+            <Box>
+              <Paper elevation={0} sx={{ p: 2.5, border: '1px solid', borderColor: 'divider', mb: 2 }}>
+                <Typography sx={{ fontWeight: 800, mb: 0.5 }}>Scope</Typography>
+                <Typography color="text.secondary">Country-level view of land-based machine gaming. iGaming and sports betting are outside this overview.</Typography>
+              </Paper>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
               {payload.statuses.map((status) => (
                 <Paper key={status.code} elevation={0} sx={{ p: 2.5, border: '1px solid', borderColor: 'divider', borderLeft: `6px solid ${status.color}` }}>
                   <Typography sx={{ fontWeight: 800, mb: 0.5 }}>{status.label}</Typography>
@@ -862,6 +903,7 @@ export default function BusinessDevelopmentPage() {
                   <Typography>{status.definition}</Typography>
                 </Paper>
               ))}
+              </Box>
             </Box>
           ) : null}
         </Box>
@@ -870,11 +912,56 @@ export default function BusinessDevelopmentPage() {
 
       <Dialog open={Boolean(marketForm)} onClose={() => !saving && setMarketForm(null)} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={submitMarket}>
-          <DialogTitle>{marketForm?.id ? 'Edit market' : 'Add market'}</DialogTitle>
+          <DialogTitle>{marketForm?.id ? `Market #${marketForm.id}` : 'Market #New'}</DialogTitle>
+          <Typography sx={{ textAlign: 'center', fontSize: 13, mb: 1 }}>
+            Last saved <strong>{marketForm?.id ? (payload.markets.find((market) => market.id === marketForm.id)?.modDate || '—') : 'Never'}</strong>
+          </Typography>
+          <Tabs value={marketTab} onChange={(_e, value: 'form' | 'assets' | 'history') => {
+            setMarketTab(value)
+            if (value === 'assets' && marketForm?.id) void getBdAssets('bd_markets', marketForm.id).then((result) => setBdAssets(result.files ?? []))
+            if (value === 'history' && marketForm?.id) void getBdHistory('bd_markets', marketForm.id).then((result) => setBdHistory(result.revisions ?? []))
+          }} sx={{ px: 3 }}>
+            <Tab value="form" label="Market" />
+            <Tab value="assets" label="Assets" disabled={!marketForm?.id} />
+            <Tab value="history" label="History" disabled={!marketForm?.id} />
+          </Tabs>
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '12px !important' }}>
             {formError ? <Alert severity="error">{formError}</Alert> : null}
+            {marketForm?.id && marketTab === 'assets' ? (
+              <Box>
+                {payload.mayEdit ? (
+                  <Button component="label" sx={{ mb: 1 }}>
+                    Upload asset
+                    <input
+                      hidden
+                      type="file"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        if (!file || !marketForm.id) return
+                        void uploadBdAsset('bd_markets', marketForm.id, file).then((result) => setBdAssets(result.files ?? []))
+                      }}
+                    />
+                  </Button>
+                ) : null}
+                {bdAssets.length === 0 ? <Typography color="text.secondary">No assets yet.</Typography> : bdAssets.map((file) => (
+                  <Button key={`${file.tlp}-${file.filename}`} onClick={() => void apiFile(bdAssetFilePath('bd_markets', marketForm.id as number, file)).then((blob) => window.open(URL.createObjectURL(blob), '_blank'))}>
+                    {[file.tlp_label || file.tlp, file.folder || 'Files', file.size_label, file.name].filter(Boolean).join(' · ')}
+                  </Button>
+                ))}
+              </Box>
+            ) : null}
+            {marketForm?.id && marketTab === 'history' ? (
+              <Box>
+                {bdHistory.length === 0 ? <Typography color="text.secondary">There is no history for this item yet.</Typography> : bdHistory.map((row, index) => (
+                  <Typography key={index} sx={{ fontSize: 13 }}>{historyLine(row)}</Typography>
+                ))}
+              </Box>
+            ) : null}
+            {(!marketForm?.id || marketTab === 'form') ? (
+            <>
             <TextField
               required
+              disabled={!payload.mayEdit}
               label="Market name"
               value={marketForm?.name ?? ''}
               onChange={(e) => setMarketForm((prev) => (prev ? { ...prev, name: e.target.value } : prev))}
@@ -882,9 +969,10 @@ export default function BusinessDevelopmentPage() {
             <TextField
               select
               required
+              disabled={!payload.mayEdit}
               label="Status"
               value={marketForm?.status ?? 'open'}
-              onChange={(e) => setMarketForm((prev) => (prev ? { ...prev, status: e.target.value as BdStatusCode } : prev))}
+              onChange={(e) => setMarketForm((prev) => (prev ? { ...prev, status: e.target.value as BdStatusCode, segment_ids: e.target.value === 'nogo' ? [] : prev.segment_ids } : prev))}
             >
               {payload.statuses.map((status) => (
                 <MenuItem key={status.code} value={status.code}>{status.label}</MenuItem>
@@ -893,6 +981,7 @@ export default function BusinessDevelopmentPage() {
             <TextField
               select
               required
+              disabled={!payload.mayEdit}
               label="Region"
               value={marketForm?.region_id ?? 0}
               onChange={(e) => setMarketForm((prev) => (prev ? { ...prev, region_id: Number(e.target.value) } : prev))}
@@ -901,12 +990,13 @@ export default function BusinessDevelopmentPage() {
                 <MenuItem key={region.id} value={region.id}>{region.name}</MenuItem>
               ))}
             </TextField>
-            {marketForm?.status !== 'nogo' ? (
-              <Box>
-                <Typography sx={{ fontWeight: 700, mb: 1 }}>Segments</Typography>
+            <Box>
+              <Typography sx={{ fontWeight: 700, mb: 1 }}>{marketForm?.status === 'nogo' ? 'No segments for No-Go' : 'Segments'}</Typography>
+              {marketForm?.status !== 'nogo' ? (
                 <FormControlLabel
                   control={
                     <Checkbox
+                      disabled={!payload.mayEdit}
                       checked={
                         payload.segmentOptions.length > 0 &&
                         (marketForm?.segment_ids.length ?? 0) === payload.segmentOptions.length
@@ -925,60 +1015,136 @@ export default function BusinessDevelopmentPage() {
                   }
                   label={<Box component="span" sx={{ fontWeight: 800 }}>Select all</Box>}
                 />
-                {payload.segmentOptions.map((segment) => (
-                  <FormControlLabel
-                    key={segment.id}
-                    control={
-                      <Checkbox
-                        checked={marketForm?.segment_ids.includes(segment.id) ?? false}
-                        onChange={(e) => {
-                          setMarketForm((prev) => {
-                            if (!prev) return prev
-                            const next = new Set(prev.segment_ids)
-                            if (e.target.checked) next.add(segment.id)
-                            else next.delete(segment.id)
-                            return { ...prev, segment_ids: [...next] }
-                          })
-                        }}
-                      />
-                    }
-                    label={segment.name}
-                  />
-                ))}
-              </Box>
-            ) : null}
+              ) : null}
+              {payload.segmentOptions.map((segment) => (
+                <FormControlLabel
+                  key={segment.id}
+                  control={
+                    <Checkbox
+                      disabled={!payload.mayEdit || marketForm?.status === 'nogo'}
+                      checked={marketForm?.status !== 'nogo' && (marketForm?.segment_ids.includes(segment.id) ?? false)}
+                      onChange={(e) => {
+                        setMarketForm((prev) => {
+                          if (!prev) return prev
+                          const next = new Set(prev.segment_ids)
+                          if (e.target.checked) next.add(segment.id)
+                          else next.delete(segment.id)
+                          return { ...prev, segment_ids: [...next] }
+                        })
+                      }}
+                    />
+                  }
+                  label={segment.name}
+                />
+              ))}
+            </Box>
             <Autocomplete
               multiple
+              disabled={!payload.mayEdit}
               options={payload.jurisdictions.filter((item) => !item.marketId || item.marketId === marketForm?.id)}
               getOptionLabel={(option) => `${option.flag ? `${option.flag} ` : ''}${option.name}`}
               value={payload.jurisdictions.filter((item) => marketForm?.jurisdiction_ids.includes(item.id))}
               onChange={(_e, value) => setMarketForm((prev) => (prev ? { ...prev, jurisdiction_ids: value.map((item) => item.id) } : prev))}
               renderInput={(params) => <TextField {...params} label="Jurisdictions" />}
             />
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {payload.jurisdictions
+                .filter((item) => marketForm?.jurisdiction_ids.includes(item.id))
+                .map((item) => (
+                  <Button key={item.id} size="small" variant="outlined" onClick={() => navigate(marketReportPath(item.id))}>
+                    {item.name}
+                  </Button>
+                ))}
+            </Box>
+            </>
+            ) : null}
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setMarketForm(null)} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            {payload.mayEdit ? <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button> : null}
           </DialogActions>
         </Box>
       </Dialog>
 
-      <Dialog open={Boolean(segmentForm)} onClose={() => !saving && setSegmentForm(null)} fullWidth maxWidth="xs">
+      <Dialog open={Boolean(segmentForm)} onClose={() => !saving && setSegmentForm(null)} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={submitSegment}>
-          <DialogTitle>{segmentForm?.id ? 'Edit segment' : 'Add segment'}</DialogTitle>
+          <DialogTitle>{segmentForm?.id ? `Segment #${segmentForm.id}` : 'Segment #New'}</DialogTitle>
+          <Typography sx={{ textAlign: 'center', fontSize: 13, mb: 1 }}>
+            Last saved <strong>{segmentForm?.id ? (payload.segmentOptions.find((segment) => segment.id === segmentForm.id)?.modDate || '—') : 'Never'}</strong>
+          </Typography>
+          <Tabs value={segmentTab} onChange={(_e, value: 'form' | 'assets' | 'history') => {
+            setSegmentTab(value)
+            if (value === 'assets' && segmentForm?.id) void getBdAssets('bd_segments', segmentForm.id).then((result) => setBdAssets(result.files ?? []))
+            if (value === 'history' && segmentForm?.id) void getBdHistory('bd_segments', segmentForm.id).then((result) => setBdHistory(result.revisions ?? []))
+          }} sx={{ px: 3 }}>
+            <Tab value="form" label="Segment" />
+            <Tab value="assets" label="Assets" disabled={!segmentForm?.id} />
+            <Tab value="history" label="History" disabled={!segmentForm?.id} />
+          </Tabs>
           <DialogContent sx={{ pt: '12px !important' }}>
             {formError ? <Alert severity="error" sx={{ mb: 2 }}>{formError}</Alert> : null}
+            {segmentForm?.id && segmentTab === 'assets' ? (
+              <Box>
+                {payload.mayEdit ? (
+                  <Button component="label" sx={{ mb: 1 }}>
+                    Upload asset
+                    <input
+                      hidden
+                      type="file"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        if (!file || !segmentForm.id) return
+                        void uploadBdAsset('bd_segments', segmentForm.id, file).then((result) => setBdAssets(result.files ?? []))
+                      }}
+                    />
+                  </Button>
+                ) : null}
+                {bdAssets.length === 0 ? <Typography color="text.secondary">No assets yet.</Typography> : bdAssets.map((file) => (
+                  <Button key={`${file.tlp}-${file.filename}`} onClick={() => void apiFile(bdAssetFilePath('bd_segments', segmentForm.id as number, file)).then((blob) => window.open(URL.createObjectURL(blob), '_blank'))}>
+                    {[file.tlp_label || file.tlp, file.folder || 'Files', file.size_label, file.name].filter(Boolean).join(' · ')}
+                  </Button>
+                ))}
+              </Box>
+            ) : null}
+            {segmentForm?.id && segmentTab === 'history' ? (
+              <Box>
+                {bdHistory.length === 0 ? <Typography color="text.secondary">There is no history for this item yet.</Typography> : bdHistory.map((row, index) => (
+                  <Typography key={index} sx={{ fontSize: 13 }}>{historyLine(row)}</Typography>
+                ))}
+              </Box>
+            ) : null}
+            {(!segmentForm?.id || segmentTab === 'form') ? (
+            <>
             <TextField
               required
               fullWidth
+              disabled={!payload.mayEdit}
               label="Segment name"
               value={segmentForm?.name ?? ''}
               onChange={(e) => setSegmentForm((prev) => (prev ? { ...prev, name: e.target.value } : prev))}
             />
+            {segmentForm?.id ? (
+              <Box sx={{ mt: 2 }}>
+                <Typography sx={{ fontWeight: 700, mb: 1 }}>Linked markets</Typography>
+                {payload.markets.filter((market) => market.segments.some((segment) => segment.id === segmentForm.id)).length === 0 ? (
+                  <Typography color="text.secondary">No markets linked</Typography>
+                ) : payload.markets.filter((market) => market.segments.some((segment) => segment.id === segmentForm.id)).map((market) => {
+                  const presence = market.segments.find((segment) => segment.id === segmentForm.id)?.presence
+                  return (
+                    <Box key={market.id} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.5, cursor: 'pointer' }} onClick={() => { setSegmentForm(null); openMarket(market) }}>
+                      <Typography sx={{ fontWeight: 700 }}>{market.country}</Typography>
+                      <Typography color="text.secondary" sx={{ fontSize: 13 }}>{market.regionName} · {statusOf(market.status)?.label ?? market.status} · {payload.presence[presence ?? 'absent'] || presence}</Typography>
+                    </Box>
+                  )
+                })}
+              </Box>
+            ) : null}
+            </>
+            ) : null}
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setSegmentForm(null)} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            {payload.mayEdit ? <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button> : null}
           </DialogActions>
         </Box>
       </Dialog>

@@ -35,7 +35,27 @@ export const FEEDBACK_AREAS = [
   'Home',
 ] as const
 
-export const DESCRIPTION_MAX = 1200
+export const DESCRIPTION_MAX = 3000
+export const IMPACT_MAX = 1200
+
+export const FEEDBACK_DEPARTMENTS = [
+  'Product Management',
+  'R&D',
+  'Sales',
+  'Market Research',
+  'Data Analytics',
+  'Support',
+  'Operations',
+  'C-Level Suite',
+  'Other',
+] as const
+
+export const FEEDBACK_PRIORITIES = [
+  { id: 'low', label: 'Low — Nice to have' },
+  { id: 'medium', label: 'Medium — Should be considered' },
+  { id: 'high', label: 'High — Important for efficiency' },
+  { id: 'critical', label: 'Critical — Blocking or high business impact' },
+] as const
 
 const STATUS_KEYS: Record<FeedbackStatus, string> = {
   new: 'feedback.statusNew',

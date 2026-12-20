@@ -34,6 +34,7 @@ import { getMarketReport, isLandbasedMarket, isOnlineMarket } from '@/api'
 import type { MarketReportLandbased, MarketReportPayload } from '@/api'
 import { useAuth } from '@/auth'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
+import { AppButton } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import {
   AvailabilityChips,
@@ -213,6 +214,12 @@ export default function MarketReportPage() {
             </Box>
           </Box>
 
+          <style>{`@media print { .MuiAppBar-root, footer, .report-print { display: none !important; } }`}</style>
+          <Box className="report-print" sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <AppButton size="small" variant="outlined" onClick={() => window.print()}>
+              Print
+            </AppButton>
+          </Box>
           <Typography
             component="h1"
             sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, fontWeight: 800, fontSize: { xs: 32, md: 48 }, lineHeight: 1.1, mb: 0.5 }}

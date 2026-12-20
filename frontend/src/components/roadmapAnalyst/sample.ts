@@ -17,6 +17,8 @@ const SPREADSHEET = /\.(xlsx|csv)$/i
 /** Picks the most plausible roadmap spreadsheet among the virtual roadmap assets. */
 export function pickSampleAsset(files: TableAssetFile[]): TableAssetFile | null {
   const sheets = files.filter((f) => SPREADSHEET.test(f.name) || SPREADSHEET.test(f.filename))
+  const exact = sheets.find((f) => /roadmap_v1\.xlsx$/i.test(f.name) || /roadmap_v1\.xlsx$/i.test(f.filename))
+  if (exact) return exact
   const strong = sheets.find((f) => /roadmap_v1|content roadmap/i.test(`${f.name} ${f.filename}`))
   if (strong) return strong
   const named = sheets.find((f) => SAMPLE_NAME.test(`${f.name} ${f.filename}`))

@@ -55,6 +55,7 @@ export type RoadmapGame = {
   name: string
   code: string | null
   studio: string | null
+  segment?: string | null
   studio_owner: RoadmapPerson | null
   pm_owners: RoadmapPerson[]
   target_market: { ID: number; name: string | null; iso3166: string | null; color: string | null } | null
@@ -101,4 +102,15 @@ export type RoadmapPayload = {
 export function getRoadmap(view: RoadmapView): Promise<RoadmapPayload> {
   const params = view === 'games' ? '?view=games' : ''
   return apiRequest<RoadmapPayload>(`/roadmap${params}`)
+}
+
+export type RoadmapAnalystDataPayload = {
+  file: string
+  headers: string[]
+  rows: string[][]
+  note: string
+}
+
+export function getRoadmapAnalystData(): Promise<RoadmapAnalystDataPayload> {
+  return apiRequest<RoadmapAnalystDataPayload>('/roadmap/analyst-data')
 }

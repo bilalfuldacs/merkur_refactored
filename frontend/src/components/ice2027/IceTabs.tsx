@@ -19,10 +19,12 @@ export function IceTabs({
   current,
   attendant,
   admin,
+  scout = false,
 }: {
   current: IceTab
   attendant: boolean
   admin: boolean
+  scout?: boolean
   /** @deprecated My tasks tab removed from Exhibition chrome */
   showTasks?: boolean
 }) {
@@ -67,7 +69,7 @@ export function IceTabs({
           Admin
         </ToggleButton>
       ) : null}
-      {admin ? (
+      {admin || scout ? (
         <ToggleButton value="dashboard" sx={icePillSx}>
           Dashboard
         </ToggleButton>

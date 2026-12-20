@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductPanoramaResource;
 use App\Models\Version;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ProductPanoramaController extends Controller
 {
@@ -51,6 +54,44 @@ class ProductPanoramaController extends Controller
                     'scope' => $scope,
                 ],
             ]);
+    }
+
+    public function resolveLink(Request $request): JsonResponse
+    {
+        $table = (string) $request->query('t', 'versions');
+        $id = (int) $request->query('ID', $request->query('id', 0));
+        $allowed = ['versions', 'games', 'features', 'builds', 'availabilities', 'version_milestones', 'releases', 'build_milestones'];
+        if ($id < 1 || ! in_array($table, $allowed, true) || ! Schema::hasTable($table)) {
+            return response()->json(['message' => 'Unknown product link.'], 404);
+        }
+
+        $versionId = $id;
+        if ($table === 'games') {
+            $versionId = (int) DB::table('games')->where('ID', $id)->value('version_from_ID');
+        } elseif (in_array($table, ['features', 'builds', 'availabilities', 'version_milestones'], true)) {
+            $versionId = (int) DB::table($table)->where('ID', $id)->value('version_ID');
+        } elseif (in_array($table, ['releases', 'build_milestones'], true)) {
+            $versionId = (int) DB::table($table)
+                ->leftJoin('builds', 'builds.ID', '=', $table.'.build_ID')
+                ->where($table.'.ID', $id)
+                ->value('builds.version_ID');
+        }
+
+        if ($versionId < 1) {
+            return response()->json(['message' => 'Unknown product link.'], 404);
+        }
+
+        $status = (int) DB::table('versions')->where('ID', $versionId)->value('status_ID');
+        $scope = 'available';
+        if ($status <= 199) {
+            $scope = 'inactive';
+        } elseif ($status <= 599) {
+            $scope = 'preparing';
+        } elseif ($status >= 700) {
+            $scope = 'discontinued';
+        }
+
+        return response()->json(['version_ID' => $versionId, 'scope' => $scope]);
     }
 
     public function show(Version $version): ProductPanoramaResource

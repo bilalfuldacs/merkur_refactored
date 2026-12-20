@@ -1,4 +1,5 @@
 import type { SvgIconComponent } from '@mui/icons-material'
+import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined'
@@ -26,7 +27,7 @@ export const homeLaunchpadGrid = {
   gap: 2,
   gridTemplateColumns: {
     xs: 'repeat(3, minmax(0, 1fr))',
-    lg: '2fr 3fr 2fr 2fr',
+    lg: '3fr 2fr 2fr 2fr 3fr',
   },
 } as const
 
@@ -68,5 +69,13 @@ export const homeLaunchpadCards: LaunchpadCardItem[] = [
     icon: MapOutlinedIcon,
     variant: 'featured',
     path: APP_PATHS.roadmap,
+  },
+  {
+    id: 'community',
+    label: 'Community',
+    labelKey: 'nav.community',
+    icon: ForumOutlinedIcon,
+    variant: 'secondary',
+    path: APP_PATHS.community,
   },
 ]
