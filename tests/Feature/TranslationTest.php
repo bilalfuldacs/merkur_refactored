@@ -43,19 +43,17 @@ class TranslationTest extends TestCase
             ->assertOk()
             ->assertJsonMissingPath('messages.tables.phrases');
 
-        $this->getJson('/api/translations/de')
-            ->assertOk()
-            ->assertJsonPath(
-                'messages.tables.phrases.Game Concepts are fundamental building blocks of our software.',
-                'Spielkonzepte sind die grundlegenden Bausteine unserer Software.',
-            );
+        $german = $this->getJson('/api/translations/de')->assertOk();
+        $this->assertSame(
+            'Spielkonzepte sind die grundlegenden Bausteine unserer Software.',
+            $german->json('messages.tables.phrases')['Game Concepts are fundamental building blocks of our software.'] ?? null,
+        );
 
-        $this->getJson('/api/translations/es')
-            ->assertOk()
-            ->assertJsonPath(
-                'messages.tables.phrases.This table contains all Game Concepts. By default, it is sorted from most to least recent.',
-                'Esta tabla contiene todos los conceptos de juego. De forma predeterminada se ordena del más reciente al más antiguo.',
-            );
+        $spanish = $this->getJson('/api/translations/es')->assertOk();
+        $this->assertSame(
+            'Esta tabla contiene todos los conceptos de juego. De forma predeterminada se ordena del más reciente al más antiguo.',
+            $spanish->json('messages.tables.phrases')['This table contains all Game Concepts. By default, it is sorted from most to least recent.'] ?? null,
+        );
     }
 
     public function test_unknown_locale_is_rejected(): void

@@ -7,6 +7,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import FavoriteBorderOutlinedIcon from '@mui/icons-material/FavoriteBorderOutlined'
 import FavoriteOutlinedIcon from '@mui/icons-material/FavoriteOutlined'
 import MoreHorizOutlinedIcon from '@mui/icons-material/MoreHorizOutlined'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import Dialog from '@mui/material/Dialog'
@@ -18,7 +19,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Typography from '@mui/material/Typography'
 import type { CommunityComment, CommunityPerson, CommunityPost, MentionablePerson } from '@/api'
 import { catalogTitle, useI18n } from '@/i18n'
-import { apiFile, createCommunityComment, getCommunityComments, getCommunityLikes } from '@/api'
+import { ApiError, apiFile, createCommunityComment, getCommunityComments, getCommunityLikes } from '@/api'
 import { AppButton } from '@/components/ui'
 import { UserAvatar } from '@/components/user'
 import { formatFeedAgo, kindLabel, personName, postBody, postKind, postTitle, stripPostHtml } from './format'
@@ -53,6 +54,7 @@ export function PostCard({
   const [openReplies, setOpenReplies] = useState(startOpen)
   const [comments, setComments] = useState<CommunityComment[] | null>(null)
   const [reply, setReply] = useState('')
+  const [replyError, setReplyError] = useState('')
   const [sending, setSending] = useState(false)
   const [likesOpen, setLikesOpen] = useState(false)
   const [likers, setLikers] = useState<CommunityPerson[] | null>(null)
@@ -128,10 +130,13 @@ export function PostCard({
       return
     }
     setSending(true)
+    setReplyError('')
     try {
       const created = await createCommunityComment(post.ID, note)
       setComments((current) => [...(current ?? []), created])
       setReply('')
+    } catch (error) {
+      setReplyError(error instanceof ApiError ? error.message : t('community.replyFailed', 'The reply could not be posted.'))
     } finally {
       setSending(false)
     }
@@ -337,6 +342,11 @@ export function PostCard({
               </Box>
             ))
           )}
+          {replyError ? (
+            <Alert severity="error" sx={{ mt: 1.5 }} onClose={() => setReplyError('')}>
+              {replyError}
+            </Alert>
+          ) : null}
           <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'stretch' }}>
             <MentionField
               people={people}

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -10,8 +11,9 @@ class FieldTrialLookupService
     /**
      * @return array<string, mixed>
      */
-    public function lookups(): array
+    public function lookups(User $user): array
     {
+        $allowed = $this->accessibleJurisdictionIds($user);
         $hasMarketStatus = Schema::hasTable('markets_landbased') && Schema::hasColumn('markets_landbased', 'field_trial_status');
         $marketSelect = ['j.ID', 'j.name_english', 'j.iso3166', 'j.flag'];
         $marketQuery = DB::table('jurisdictions as j')
@@ -19,6 +21,7 @@ class FieldTrialLookupService
             ->whereNull('j.parent_ID')
             ->where('j.iso3166', 'not like', '(%')
             ->orderBy('j.name_english');
+        $this->restrictJurisdictions($marketQuery, 'j.ID', $allowed);
         if (Schema::hasTable('markets_landbased')) {
             $marketQuery->leftJoin('markets_landbased as ml', 'ml.jurisdiction_ID', '=', 'j.ID');
             $marketSelect[] = 'ml.ID as market_ID';
@@ -44,12 +47,14 @@ class FieldTrialLookupService
         $venuePartners = DB::table('partners as p')
             ->join('venues as v', 'v.partner_ID', '=', 'p.ID')
             ->where('p.active', 1)
-            ->whereNotNull('v.jurisdiction_ID')
-            ->get(['p.ID', 'p.name', 'v.jurisdiction_ID']);
+            ->whereNotNull('v.jurisdiction_ID');
+        $this->restrictJurisdictions($venuePartners, 'v.jurisdiction_ID', $allowed);
+        $venuePartners = $venuePartners->get(['p.ID', 'p.name', 'v.jurisdiction_ID']);
         $activityPartners = DB::table('partners as p')
             ->join('partner_activities as a', 'a.partner_ID', '=', 'p.ID')
-            ->where('p.active', 1)
-            ->get(['p.ID', 'p.name', 'a.jurisdiction_ID']);
+            ->where('p.active', 1);
+        $this->restrictJurisdictions($activityPartners, 'a.jurisdiction_ID', $allowed);
+        $activityPartners = $activityPartners->get(['p.ID', 'p.name', 'a.jurisdiction_ID']);
         foreach ($venuePartners->concat($activityPartners) as $row) {
             $id = (int) $row->ID;
             $partnerNames[$id] = trim((string) $row->name);
@@ -85,12 +90,14 @@ class FieldTrialLookupService
             $venueSelect[] = 'v.field_trial_location';
         }
 
-        $venues = DB::table('venues as v')
+        $venueQuery = DB::table('venues as v')
             ->leftJoin('partners as p', 'p.ID', '=', 'v.partner_ID')
             ->leftJoin('jurisdictions as j', 'j.ID', '=', 'v.jurisdiction_ID')
             ->where('v.active', 1)
             ->orderBy('v.name')
-            ->orderBy('v.ID')
+            ->orderBy('v.ID');
+        $this->restrictJurisdictions($venueQuery, 'v.jurisdiction_ID', $allowed);
+        $venues = $venueQuery
             ->get($venueSelect)
             ->map(function ($row) {
                 $city = trim((string) ($row->city ?? ''));
@@ -139,10 +146,10 @@ class FieldTrialLookupService
             'people' => $people,
             'games' => $this->games(),
             'cabinets' => $this->cabinets(),
-            'venueInstallations' => $this->venueInstallations(),
-            'trialGames' => $this->trialGames(),
-            'marketFacts' => $this->marketFacts(),
-            'updates' => $this->updates(),
+            'venueInstallations' => $this->venueInstallations($allowed),
+            'trialGames' => $this->trialGames($allowed),
+            'marketFacts' => $this->marketFacts($allowed),
+            'updates' => $this->updates($allowed),
             'marsStatuses' => ['connection intended', 'installation', 'receiving data', 'issues MARS'],
         ];
     }
@@ -246,13 +253,18 @@ class FieldTrialLookupService
     /**
      * @return list<array<string, mixed>>
      */
-    private function venueInstallations(): array
+    /**
+     * @param  list<int>|null  $allowed
+     * @return list<array<string, mixed>>
+     */
+    private function venueInstallations(?array $allowed): array
     {
         if (! Schema::hasTable('installations')) {
             return [];
         }
 
         $query = DB::table('installations as i')->whereNotNull('i.venue_ID');
+        $this->restrictJurisdictions($query, 'i.jurisdiction_ID', $allowed);
         if (Schema::hasTable('versions')) {
             $query->leftJoin('versions as ver', 'ver.ID', '=', 'i.version_ID');
         }
@@ -309,7 +321,11 @@ class FieldTrialLookupService
     /**
      * @return list<array<string, mixed>>
      */
-    private function trialGames(): array
+    /**
+     * @param  list<int>|null  $allowed
+     * @return list<array<string, mixed>>
+     */
+    private function trialGames(?array $allowed): array
     {
         if (! Schema::hasTable('field_trial_games')) {
             return [];
@@ -324,6 +340,10 @@ class FieldTrialLookupService
         }
 
         $query = DB::table('field_trial_games as g')->orderBy('g.trial_date')->orderBy('g.ID');
+        if (Schema::hasTable('venues')) {
+            $query->leftJoin('venues as v', 'v.ID', '=', 'g.venue_ID');
+            $this->restrictJurisdictions($query, 'v.jurisdiction_ID', $allowed);
+        }
         if (Schema::hasTable('cabinets')) {
             $query->leftJoin('cabinets as c', 'c.ID', '=', 'g.cabinet_ID');
         }
@@ -391,7 +411,11 @@ class FieldTrialLookupService
     /**
      * @return list<array<string, mixed>>
      */
-    private function marketFacts(): array
+    /**
+     * @param  list<int>|null  $allowed
+     * @return list<array<string, mixed>>
+     */
+    private function marketFacts(?array $allowed): array
     {
         if (! Schema::hasTable('markets_landbased')) {
             return [];
@@ -408,9 +432,10 @@ class FieldTrialLookupService
         }
 
         $facts = [];
-        foreach (DB::table('markets_landbased as ml')
-            ->join('jurisdictions as j', 'j.ID', '=', 'ml.jurisdiction_ID')
-            ->get($select) as $row) {
+        $factsQuery = DB::table('markets_landbased as ml')
+            ->join('jurisdictions as j', 'j.ID', '=', 'ml.jurisdiction_ID');
+        $this->restrictJurisdictions($factsQuery, 'ml.jurisdiction_ID', $allowed);
+        foreach ($factsQuery->get($select) as $row) {
             $facts[] = [
                 'market' => (string) $row->market_name,
                 'status' => $hasStatus ? trim((string) ($row->field_trial_status ?? '')) : '',
@@ -431,19 +456,22 @@ class FieldTrialLookupService
     }
 
     /**
+     * @param  list<int>|null  $allowed
      * @return list<array<string, mixed>>
      */
-    private function updates(): array
+    private function updates(?array $allowed): array
     {
         if (! Schema::hasTable('field_trial_updates')) {
             return [];
         }
 
         $updates = [];
-        foreach (DB::table('field_trial_updates as u')
+        $updatesQuery = DB::table('field_trial_updates as u')
             ->leftJoin('jurisdictions as j', 'j.ID', '=', 'u.jurisdiction_ID')
             ->orderByDesc('u.mod_date')
-            ->orderByDesc('u.ID')
+            ->orderByDesc('u.ID');
+        $this->restrictJurisdictions($updatesQuery, 'u.jurisdiction_ID', $allowed);
+        foreach ($updatesQuery
             ->get([
                 'u.ID', 'u.game_ID', 'u.jurisdiction_ID', 'j.name_english as market_name', 'u.scope', 'u.situation', 'u.outlook', 'u.issues',
                 'u.risk_level', 'u.owner', 'u.update_status', 'u.target_resolution', 'u.operator_feedback', 'u.player_feedback',
@@ -616,5 +644,38 @@ class FieldTrialLookupService
         }
 
         return $rows;
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function accessibleJurisdictionIds(User $user): ?array
+    {
+        $user->loadMissing('role');
+        if ($user->canAccessUnsubscribedMarkets()) {
+            return null;
+        }
+
+        return DB::table('stakes_jurisdictions')
+            ->where('person_ID', $user->ID)
+            ->pluck('jurisdiction_ID')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * @param  list<int>|null  $allowed
+     */
+    private function restrictJurisdictions(mixed $query, string $column, ?array $allowed): void
+    {
+        if ($allowed === null) {
+            return;
+        }
+        if ($allowed === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+        $query->whereIn($column, $allowed);
     }
 }

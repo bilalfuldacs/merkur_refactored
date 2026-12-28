@@ -202,7 +202,8 @@
     "deleteAsk": "¿Eliminar este {name}?",
     "yes": "Sí",
     "no": "No",
-    "closeCommunity": "Cerrar comunidad"
+    "closeCommunity": "Cerrar comunidad",
+    "tableLoadFailed": "No se ha podido cargar esta tabla."
   },
   "pages": {
     "tables": "Tablas",
@@ -325,7 +326,9 @@
     "noReplies": "Todavía no hay respuestas.",
     "noLikes": "Todavía no hay me gusta.",
     "likedBy": "Le gusta a",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "postFailed": "No se ha podido publicar el mensaje.",
+    "replyFailed": "No se ha podido publicar la respuesta."
   },
   "docs": {
     "intro": "Esta biblioteca contiene información sobre MERKUR y, en concreto, MERKURflow. Sube un PDF para compartirlo con el equipo: puedes editar o eliminar los documentos que crees.",
@@ -915,7 +918,9 @@
     "started": "Iniciado",
     "notStarted": "No iniciado",
     "optional": "Opcional",
-    "tasksFor": "Mis tareas de {name}"
+    "tasksFor": "Mis tareas de {name}",
+    "teamsWork": "Trabajo en equipo",
+    "teamsWorkIntro": "Consulta qué juegos tienen cuestionario, evaluación e imágenes. {done} juegos están listos en ambos. {open} siguen abiertos."
   },
   "fieldTrials": {
     "intro": "Siga los juegos en prueba de campo por mercado, socio y local, semana a semana.",

@@ -74,31 +74,6 @@ export default function Ice2027AdminPage() {
     }
   }, [eventName, t])
 
-  useEffect(() => {
-    if (!eventSlug) {
-      return
-    }
-    let cancelled = false
-    void getIceAdmin()
-      .then((result) => {
-        if (!cancelled) {
-          applyAdmin(result)
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setFailed(error instanceof ApiError ? error.message : 'Scouting admin could not be loaded.')
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [eventSlug, search])
-
-  if (!eventSlug) {
-    return <IceEventPicker buildPath={(slug) => ice2027AdminPath(slug)} />
-  }
-
   function applyAdmin(next: IceAdminPayload, message?: string) {
     setPayload(next)
     setTeamNames(Object.fromEntries(next.teams.map((team) => [team.ID, team.name])))
@@ -140,6 +115,27 @@ export default function Ice2027AdminPage() {
     }
   }
 
+  useEffect(() => {
+    if (!eventSlug) {
+      return
+    }
+    let cancelled = false
+    void getIceAdmin()
+      .then((result) => {
+        if (!cancelled) {
+          applyAdmin(result)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setFailed(error instanceof ApiError ? error.message : 'Scouting admin could not be loaded.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [eventSlug, search])
+
   async function run(action: () => Promise<IceAdminPayload>) {
     try {
       applyAdmin(await action())
@@ -156,6 +152,10 @@ export default function Ice2027AdminPage() {
     }
     return users.filter((person) => personLabel(person).toLowerCase().includes(q) || (person.username ?? '').toLowerCase().includes(q))
   }, [filter, payload])
+
+  if (!eventSlug) {
+    return <IceEventPicker buildPath={(slug) => ice2027AdminPath(slug)} />
+  }
 
   function accessFor(userId: number): { attendant: boolean; manage: boolean } {
     return accessDraft[userId] ?? { attendant: false, manage: false }

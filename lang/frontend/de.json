@@ -52,7 +52,8 @@
     "mainMenu": "Hauptmenü",
     "main": "Hauptnavigation",
     "home": "MERKURflow Startseite",
-    "fieldTrials": "Feldtests"
+    "fieldTrials": "Feldtests",
+    "roadmapTeam": "SIH-Roadmap"
   },
   "login": {
     "portal": "Das MERKUR-Portal",
@@ -201,7 +202,8 @@
     "deleteAsk": "Dieses {name} löschen?",
     "yes": "Ja",
     "no": "Nein",
-    "closeCommunity": "Community schließen"
+    "closeCommunity": "Community schließen",
+    "tableLoadFailed": "Diese Tabelle konnte nicht geladen werden."
   },
   "pages": {
     "tables": "Tabellen",
@@ -260,7 +262,8 @@
     "marketReport": "Marktbericht",
     "marketSuffix": "(Markt)",
     "game": "Spiel",
-    "fieldTrials": "Feldtests"
+    "fieldTrials": "Feldtests",
+    "teamRoadmap": "SIH-Roadmap"
   },
   "community": {
     "feedFailed": "Der Community-Feed konnte nicht geladen werden.",
@@ -323,7 +326,9 @@
     "noReplies": "Noch keine Antworten.",
     "noLikes": "Noch keine Gefällt-mir-Angaben.",
     "likedBy": "Wem das gefällt",
-    "loading": "Wird geladen…"
+    "loading": "Wird geladen…",
+    "postFailed": "Der Beitrag konnte nicht veröffentlicht werden.",
+    "replyFailed": "Die Antwort konnte nicht gesendet werden."
   },
   "docs": {
     "intro": "Diese Bibliothek enthält Informationen zu MERKUR und insbesondere zu MERKURflow. Laden Sie ein PDF hoch, um es mit dem Team zu teilen — eigene Dokumente können Sie bearbeiten oder löschen.",
@@ -913,7 +918,9 @@
     "started": "Begonnen",
     "notStarted": "Nicht begonnen",
     "optional": "Optional",
-    "tasksFor": "Meine Aufgaben für {name}"
+    "tasksFor": "Meine Aufgaben für {name}",
+    "teamsWork": "Teamarbeit",
+    "teamsWorkIntro": "Sehen Sie, welche Spiele einen Fragebogen, eine Bewertung und Bilder haben. {done} Spiele sind bei beidem fertig. {open} sind noch offen."
   },
   "fieldTrials": {
     "intro": "Spiele im Feldtest nach Markt, Partner und Standort, Woche für Woche.",
@@ -1035,5 +1042,60 @@
     "rangeOrder": "Das Enddatum muss am oder nach dem Anfangsdatum liegen.",
     "rangeLimit": "Die Übersicht zeigt höchstens {count} Wochen. Seitlich scrollen, um alle zu sehen.",
     "pickRange": "Zuerst das Anfangsdatum wählen, dann das Enddatum"
+  },
+  "teamRoadmap": {
+    "crumb": "SIH-Roadmap",
+    "title": "SIH-Roadmap",
+    "subtitle": "Woran der Strategic Intelligence Hub arbeitet, Quartal für Quartal.",
+    "editorHint": "Sie können Meilensteine hinzufügen und aktualisieren. Alle anderen können mitlesen.",
+    "viewerHint": "Fahren Sie mit der Maus über einen Meilenstein, um Beschreibung, Links und Dateien zu lesen.",
+    "now": "Gerade jetzt",
+    "nowEmpty": "In diesem Quartal ist nichts als in Arbeit markiert.",
+    "add": "Meilenstein hinzufügen",
+    "emptyQuarter": "Nichts geplant",
+    "hidden": "Ausgeblendet",
+    "nowBadge": "Jetzt",
+    "open": "Öffnen",
+    "hoverEmpty": "Noch keine Beschreibung.",
+    "links": "Links",
+    "files": "Dateien",
+    "comments": "Kommentare",
+    "noLinks": "Noch keine Links.",
+    "noFiles": "Noch keine Dateien.",
+    "noComments": "Noch keine Kommentare.",
+    "titleLabel": "Titel",
+    "description": "Beschreibung",
+    "when": "Quartal",
+    "year": "Jahr",
+    "status": "Status",
+    "save": "Details speichern",
+    "saving": "Wird gespeichert…",
+    "hide": "Für alle ausblenden",
+    "show": "Für alle anzeigen",
+    "remove": "Meilenstein entfernen",
+    "removeConfirm": "Diesen Meilenstein entfernen? Das kann nicht rückgängig gemacht werden.",
+    "confirmRemove": "Ja, entfernen",
+    "cancelRemove": "Behalten",
+    "linkLabel": "Linkname",
+    "linkUrl": "https://",
+    "addLink": "Link hinzufügen",
+    "upload": "Datei hinzufügen",
+    "commentPlaceholder": "Kommentar schreiben",
+    "postComment": "Senden",
+    "loadFailed": "Die Roadmap konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "newMilestone": "Neuer Meilenstein",
+    "close": "Schließen",
+    "scrollHint": "Entlang der Straße scrollen",
+    "download": "{name} herunterladen",
+    "deleteLink": "Link entfernen",
+    "deleteFile": "Datei entfernen",
+    "deleteComment": "Kommentar entfernen",
+    "statusPlanned": "Geplant",
+    "statusActive": "In Arbeit",
+    "statusDone": "Erledigt",
+    "planned": "Geplant",
+    "active": "In Arbeit",
+    "done": "Erledigt"
   }
 }

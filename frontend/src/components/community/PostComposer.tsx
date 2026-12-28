@@ -104,7 +104,11 @@ export function PostComposer({
     if (!text || posting) {
       return
     }
-    await onPost(text, imagePreview, imageFile)
+    try {
+      await onPost(text, imagePreview, imageFile)
+    } catch {
+      return
+    }
     setNote('')
     setFileName(null)
     setImageFile(null)

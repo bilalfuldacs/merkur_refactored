@@ -15,7 +15,7 @@ class ForceHttps
     {
         // The public site is already HTTPS. A redirect from PHP repeats the
         // /merkur_beta folder and sends people to /merkur_beta/merkur_beta.
-        if (app()->environment('production') || $this->alreadyHttps($request)) {
+        if (app()->environment(['production', 'testing']) || $this->alreadyHttps($request)) {
             return $next($request);
         }
 

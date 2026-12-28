@@ -913,7 +913,7 @@ export default function FieldTrialsPage() {
         setSetupError('Live units cannot be higher than trial units.')
         return
       }
-      if (setupMode !== 'edit' && catalog.installations.some((item) => item.venue === venue.id && sameName(item.game, game))) {
+      if (data.installations.some((item) => item.venue === venue.id && sameName(item.game, game) && item.id !== editKey)) {
         setSetupError('That game is already recorded as an installation for this venue.')
         return
       }

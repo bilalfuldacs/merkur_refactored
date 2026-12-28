@@ -83,6 +83,7 @@ class PasswordResetService
             }
             $user->password = Hash::make($password);
             $user->save();
+            $user->tokens()->delete();
             DynamicPasswordReset::query()
                 ->where('user_ID', $user->ID)
                 ->whereNull('used_at')

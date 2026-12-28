@@ -103,6 +103,13 @@ class GlobalSearchService
         foreach ($schemaColumns as $column) {
             $key = (string) $column['name'];
             $comment = (string) ($column['comment'] ?? '');
+            $flags = $this->flags($comment);
+            if ($key === 'mod_date' || $key === 'mod_by' || $key === 'password' || in_array('hidden', $flags, true)) {
+                continue;
+            }
+            if (in_array('tlp_red', $flags, true) && ! $user->canUseTlpRed()) {
+                continue;
+            }
             $foreign = $this->foreignKey($comment);
             $related = $foreign !== null ? $this->resolveTableName($foreign['table']) : null;
             $columns[$key] = [
@@ -111,6 +118,10 @@ class GlobalSearchService
                 'related' => $related,
                 'display' => $foreign['column'] ?? null,
             ];
+        }
+
+        if ($columns === []) {
+            return null;
         }
 
         $builder = DB::table($source.' as t')->select('t.ID');
@@ -165,6 +176,14 @@ class GlobalSearchService
             return null;
         }
 
+        $preview = array_values(array_filter(
+            $preview,
+            fn (string $column): bool => $column === 'ID' || isset($columns[$column]),
+        ));
+        if ($preview === []) {
+            $preview = ['ID'];
+        }
+
         $titleColumn = $preview[0];
         $detailColumns = array_slice($preview, 1);
         $format = is_string($config->search_preview_format) && $config->search_preview_format !== ''
@@ -207,6 +226,19 @@ class GlobalSearchService
             'query' => $query,
             'items' => $items,
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function flags(string $comment): array
+    {
+        $clean = trim((string) preg_replace('/\[.*?\]|\{.*?\}|\(.*?\)/', '', $comment));
+        if ($clean === '') {
+            return [];
+        }
+
+        return array_values(array_filter(preg_split('/\s+/', $clean) ?: []));
     }
 
     /**

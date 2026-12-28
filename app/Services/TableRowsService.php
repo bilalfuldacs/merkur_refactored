@@ -297,6 +297,7 @@ class TableRowsService
         return DB::transaction(function () use ($table, $user, $id, $request, $view, $source, $generic, $binding, $tagSelections): array {
             if ($binding !== null) {
                 $record = $this->findBoundRecord($binding, $id);
+                $this->assertVisibleRecord($source, $user, $id, $record);
                 $validated = $this->validateFormRequest(
                     $request,
                     $binding->updateRequest,
@@ -305,6 +306,7 @@ class TableRowsService
                     $this->preparePayload($request, $view),
                 );
                 $this->persist($record, $user, $validated, creating: false);
+                $this->assertVisibleRecord($source, $user, $id, $record);
                 $this->syncTags($id, $user, $tagSelections);
 
                 return $this->find($table, $user, $id);
@@ -314,6 +316,7 @@ class TableRowsService
             if ($record === null) {
                 throw new InvalidArgumentException('Unknown record.');
             }
+            $this->assertVisibleRecord($source, $user, $id, $record);
 
             foreach ($this->writableColumns($view) as $column) {
                 $key = (string) $column['key'];
@@ -326,6 +329,7 @@ class TableRowsService
 
             $this->touchEditor($record, $user, $source);
             $record->save();
+            $this->assertVisibleRecord($source, $user, $id, $record);
             $this->syncTags($id, $user, $tagSelections);
 
             return $this->find($table, $user, $id);
@@ -341,6 +345,7 @@ class TableRowsService
         }
 
         $record = $this->findBoundRecord($binding, $id);
+        $this->assertVisibleRecord($source, $user, $id, $record);
         Gate::forUser($user)->authorize('delete', $record);
         $record->delete();
     }
@@ -483,6 +488,16 @@ class TableRowsService
         }
 
         return $record;
+    }
+
+    private function assertVisibleRecord(string $source, User $user, int $id, Model $record): void
+    {
+        $query = $record->newQuery()
+            ->where($source.'.ID', $id);
+        $this->applyVisibility($query, $source, $user);
+        if (! $query->exists()) {
+            throw new InvalidArgumentException('Unknown record.');
+        }
     }
 
     /**

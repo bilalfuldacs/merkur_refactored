@@ -41,7 +41,7 @@ class TableViewSchemaService
         }
 
         $columnSource = $viewName ?? $tableName;
-        $isSystem = (bool) $config->system_table;
+        $isSystem = $config->isSystem();
         $canEdit = $isSystem ? $user->isSuperuser() : $user->canCreateUpdateItems();
         $matrixColumns = $this->activeMatrixColumns((string) $config->table);
         $columns = $this->columns($columnSource, $config, $user, $matrixColumns);

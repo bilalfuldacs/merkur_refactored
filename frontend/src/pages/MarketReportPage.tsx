@@ -299,8 +299,8 @@ export default function MarketReportPage() {
                 <ModCard icon={<HubOutlinedIcon sx={{ color: 'merkur.pink', fontSize: 36 }} />} label="This report" value={payload.generated_at} italic />
                 <ModCard icon={<TrendingUpOutlinedIcon sx={{ color: '#b2b2b2', fontSize: 36 }} />} label="Market" change={payload.last_modified.market} locked={!payload.access.allowed} />
                 <ModCard icon={<AccountBalanceOutlinedIcon sx={{ color: '#b2b2b2', fontSize: 36 }} />} label="Jurisdiction" change={payload.last_modified.jurisdiction} />
-                <ModCard icon={<RocketLaunchOutlinedIcon sx={{ color: '#898b8e', fontSize: 36 }} />} label="Installations" change={payload.last_modified.installations} execHidden />
-                <ModCard icon={<ChecklistOutlinedIcon sx={{ color: '#898b8e', fontSize: 36 }} />} label="Availabilities" change={payload.last_modified.availabilities} execHidden />
+                <ModCard icon={<RocketLaunchOutlinedIcon sx={{ color: '#898b8e', fontSize: 36 }} />} label="Installations" change={payload.last_modified.installations} locked={!payload.access.allowed} execHidden />
+                <ModCard icon={<ChecklistOutlinedIcon sx={{ color: '#898b8e', fontSize: 36 }} />} label="Availabilities" change={payload.last_modified.availabilities} locked={!payload.access.allowed} execHidden />
               </Box>
 
               {marketId ? (
@@ -425,12 +425,14 @@ export default function MarketReportPage() {
               </ReportSection>
             ) : null}
 
+            {payload.access.allowed ? (
             <ReportSection id="i" icon={<RocketLaunchOutlinedIcon sx={{ color: '#898b8e' }} />} title="Installations & Availabilities" cadence="continuously" exec={false}>
               <InstallationVersions versions={payload.installations.versions} totals={payload.installations.totals} />
               <AvailabilityChips title="Versions ready to be rolled out:" items={payload.availabilities.available} />
               <AvailabilityChips title="Versions in R&D, QA, certification, or local homologation, so they cannot yet be used:" items={payload.availabilities.intent} />
               <AvailabilityChips title="Versions not suitable due to market or legal reasons:" items={payload.availabilities.no_intent} />
             </ReportSection>
+            ) : null}
           </Box>
         </Box>
         </ReportSnippetProvider>

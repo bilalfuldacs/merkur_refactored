@@ -13,11 +13,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class FieldTrialController extends Controller
 {
-    public function lookups(FieldTrialLookupService $lookups): JsonResponse
+    public function lookups(Request $request, FieldTrialLookupService $lookups): JsonResponse
     {
         try {
             return response()->json(
-                $lookups->lookups(),
+                $lookups->lookups($this->user($request)),
                 200,
                 [],
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,

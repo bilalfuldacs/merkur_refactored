@@ -87,13 +87,20 @@ class MarketReportService
             'last_modified' => [
                 'market' => $canViewDetails ? $this->changeInfo($market?->mod_date, $market?->editor) : null,
                 'jurisdiction' => $this->changeInfo($jurisdiction->mod_date, $jurisdiction->editor),
-                'installations' => $this->tableChange('installations', $jurisdictionId),
-                'availabilities' => $this->tableChange('availabilities', $jurisdictionId),
+                'installations' => $canViewDetails ? $this->tableChange('installations', $jurisdictionId) : null,
+                'availabilities' => $canViewDetails ? $this->tableChange('availabilities', $jurisdictionId) : null,
             ],
             'market' => $canViewDetails ? $this->marketPayload($table, $market) : null,
             'key_customers' => $canViewDetails ? $this->keyCustomers($jurisdictionId) : [],
-            'installations' => $this->installations($jurisdictionId),
-            'availabilities' => $this->availabilities($jurisdictionId),
+            'installations' => $canViewDetails ? $this->installations($jurisdictionId) : [
+                'totals' => ['live' => 0, 'test' => 0, 'planned' => 0, 'records' => 0],
+                'versions' => [],
+            ],
+            'availabilities' => $canViewDetails ? $this->availabilities($jurisdictionId) : [
+                'available' => [],
+                'intent' => [],
+                'no_intent' => [],
+            ],
         ];
     }
 

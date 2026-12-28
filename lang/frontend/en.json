@@ -202,7 +202,8 @@
     "deleteAsk": "Delete this {name}?",
     "yes": "Yes",
     "no": "No",
-    "closeCommunity": "Close community"
+    "closeCommunity": "Close community",
+    "tableLoadFailed": "This table could not be loaded."
   },
   "pages": {
     "tables": "Tables",
@@ -325,7 +326,9 @@
     "noReplies": "No replies yet.",
     "noLikes": "No likes yet.",
     "likedBy": "Liked by",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "postFailed": "The post could not be published.",
+    "replyFailed": "The reply could not be posted."
   },
   "docs": {
     "intro": "This document library contains information about MERKUR and, specifically, MERKURflow. Upload a PDF to share it with the team — you can edit or delete documents you created.",

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import {
+  ApiError,
   createCommunityPost,
   deleteCommunityPost,
   getCommunityPosts,
@@ -71,6 +73,7 @@ export default function CommunityPage() {
   const [page, setPage] = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [failed, setFailed] = useState(false)
+  const [postError, setPostError] = useState('')
   const [posting, setPosting] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [people, setPeople] = useState<MentionablePerson[]>([])
@@ -149,6 +152,7 @@ export default function CommunityPage() {
 
   async function handlePost(note: string, imagePreview?: string | null, image?: File | null) {
     setPosting(true)
+    setPostError('')
     try {
       const created = await createCommunityPost(note, {
         parent_ID: Number.isInteger(focusId) && focusId > 0 ? focusId : undefined,
@@ -159,6 +163,9 @@ export default function CommunityPage() {
         setView('timeline')
         setTab('all')
       }
+    } catch (error) {
+      setPostError(error instanceof ApiError ? error.message : t('community.postFailed', 'The post could not be published.'))
+      throw error
     } finally {
       setPosting(false)
     }
@@ -273,7 +280,14 @@ export default function CommunityPage() {
             >
               <Box>
                 {view === 'timeline' || (Number.isInteger(focusId) && focusId > 0) ? (
-                  <PostComposer user={user} people={people} decolorize={decolorize} posting={posting} onPost={handlePost} />
+                  <>
+                    {postError ? (
+                      <Alert severity="error" sx={{ mb: 2 }} onClose={() => setPostError('')}>
+                        {postError}
+                      </Alert>
+                    ) : null}
+                    <PostComposer user={user} people={people} decolorize={decolorize} posting={posting} onPost={handlePost} />
+                  </>
                 ) : (
                   <Typography sx={{ fontWeight: 800, mb: 2 }}>
                     {view === 'mentions'

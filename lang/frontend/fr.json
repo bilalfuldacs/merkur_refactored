@@ -52,7 +52,8 @@
     "mainMenu": "Menu principal",
     "main": "Navigation principale",
     "home": "Accueil MERKURflow",
-    "fieldTrials": "Essais terrain"
+    "fieldTrials": "Essais terrain",
+    "roadmapTeam": "Roadmap SIH"
   },
   "login": {
     "portal": "Le portail MERKUR",
@@ -201,7 +202,8 @@
     "deleteAsk": "Supprimer ce {name} ?",
     "yes": "Oui",
     "no": "Non",
-    "closeCommunity": "Fermer la communauté"
+    "closeCommunity": "Fermer la communauté",
+    "tableLoadFailed": "Cette table n’a pas pu être chargée."
   },
   "pages": {
     "tables": "Tables",
@@ -260,7 +262,8 @@
     "marketReport": "Rapport de marché",
     "marketSuffix": "(Marché)",
     "game": "Jeu",
-    "fieldTrials": "Essais terrain"
+    "fieldTrials": "Essais terrain",
+    "teamRoadmap": "Roadmap SIH"
   },
   "community": {
     "feedFailed": "Le fil de la communauté n’a pas pu être chargé.",
@@ -323,7 +326,9 @@
     "noReplies": "Pas encore de réponses.",
     "noLikes": "Pas encore de mentions J’aime.",
     "likedBy": "Aimé par",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "postFailed": "La publication n’a pas pu être envoyée.",
+    "replyFailed": "La réponse n’a pas pu être envoyée."
   },
   "docs": {
     "intro": "Cette bibliothèque contient des informations sur MERKUR et, en particulier, MERKURflow. Téléversez un PDF pour le partager avec l’équipe — vous pouvez modifier ou supprimer les documents que vous avez créés.",
@@ -913,7 +918,9 @@
     "started": "Commencé",
     "notStarted": "Non commencé",
     "optional": "Facultatif",
-    "tasksFor": "Mes tâches pour {name}"
+    "tasksFor": "Mes tâches pour {name}",
+    "teamsWork": "Travail d’équipe",
+    "teamsWorkIntro": "Voyez quels jeux ont un questionnaire, une évaluation et des photos. {done} jeux sont terminés pour les deux. {open} sont encore ouverts."
   },
   "fieldTrials": {
     "intro": "Suivez les jeux en essai terrain par marché, partenaire et site, semaine par semaine.",
@@ -1035,5 +1042,60 @@
     "rangeOrder": "La date de fin doit être égale ou postérieure à la date de début.",
     "rangeLimit": "Le tableau affiche au maximum {count} semaines. Faites défiler sur le côté pour tout voir.",
     "pickRange": "Choisissez d’abord la date de début, puis la date de fin"
+  },
+  "teamRoadmap": {
+    "crumb": "Roadmap SIH",
+    "title": "Roadmap SIH",
+    "subtitle": "Ce que le Strategic Intelligence Hub construit, trimestre par trimestre.",
+    "editorHint": "Vous pouvez ajouter et mettre à jour des jalons. Tous les autres peuvent suivre.",
+    "viewerHint": "Survolez un jalon pour lire la description, les liens et les fichiers.",
+    "now": "En ce moment",
+    "nowEmpty": "Rien n’est marqué en cours ce trimestre.",
+    "add": "Ajouter un jalon",
+    "emptyQuarter": "Rien de prévu",
+    "hidden": "Masqué",
+    "nowBadge": "Maintenant",
+    "open": "Ouvrir",
+    "hoverEmpty": "Pas encore de description.",
+    "links": "Liens",
+    "files": "Fichiers",
+    "comments": "Commentaires",
+    "noLinks": "Pas encore de liens.",
+    "noFiles": "Pas encore de fichiers.",
+    "noComments": "Pas encore de commentaires.",
+    "titleLabel": "Titre",
+    "description": "Description",
+    "when": "Trimestre",
+    "year": "Année",
+    "status": "Statut",
+    "save": "Enregistrer les détails",
+    "saving": "Enregistrement…",
+    "hide": "Masquer pour tout le monde",
+    "show": "Afficher pour tout le monde",
+    "remove": "Supprimer le jalon",
+    "removeConfirm": "Supprimer ce jalon ? Cette action est définitive.",
+    "confirmRemove": "Oui, le supprimer",
+    "cancelRemove": "Le conserver",
+    "linkLabel": "Nom du lien",
+    "linkUrl": "https://",
+    "addLink": "Ajouter un lien",
+    "upload": "Ajouter un fichier",
+    "commentPlaceholder": "Écrire un commentaire",
+    "postComment": "Publier",
+    "loadFailed": "Le roadmap n’a pas pu être chargé.",
+    "retry": "Réessayer",
+    "newMilestone": "Nouveau jalon",
+    "close": "Fermer",
+    "scrollHint": "Faites défiler le long de la route",
+    "download": "Télécharger {name}",
+    "deleteLink": "Supprimer le lien",
+    "deleteFile": "Supprimer le fichier",
+    "deleteComment": "Supprimer le commentaire",
+    "statusPlanned": "Prévu",
+    "statusActive": "En cours",
+    "statusDone": "Terminé",
+    "planned": "Prévu",
+    "active": "En cours",
+    "done": "Terminé"
   }
 }

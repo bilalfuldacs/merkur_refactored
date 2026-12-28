@@ -90,6 +90,9 @@ export function TableBrowsePage({ table }: { table: string }) {
   // Row data and pagination metadata (total rows, last_page) returned from backend
   const [payload, setPayload] = useState<Paginated<TableRow> | null>(null)
 
+  // True when the table rows request failed
+  const [loadFailed, setLoadFailed] = useState(false)
+
   // ID of the row currently open in the details/edit popup (null when closed)
   const [recordId, setRecordId] = useState<number | null>(() => recordIdFromSearch())
 
@@ -153,6 +156,7 @@ export function TableBrowsePage({ table }: { table: string }) {
     let cancelled = false
     setSchema(null)
     setPayload(null)
+    setLoadFailed(false)
     setPage(1)
     const queryText = searchFromLocation()
     setSearchDraft(queryText)
@@ -202,11 +206,13 @@ export function TableBrowsePage({ table }: { table: string }) {
     })
       .then((result) => {
         if (!cancelled) {
+          setLoadFailed(false)
           setPayload(result)
         }
       })
       .catch(() => {
         if (!cancelled) {
+          setLoadFailed(true)
           setPayload(emptyPage)
         }
       })
@@ -223,8 +229,18 @@ export function TableBrowsePage({ table }: { table: string }) {
   // Triggers search when user submits the search form (Enter or click Find)
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const nextQuery = searchDraft.trim()
     setPage(1)
-    setSearchQuery(searchDraft.trim())
+    setSearchQuery(nextQuery)
+    const params = new URLSearchParams()
+    if (nextQuery) {
+      params.set('q', nextQuery)
+    }
+    if (communityFromSearch()) {
+      params.set('cs', '1')
+    }
+    const text = params.toString()
+    navigate(text ? `${config.path}?${text}` : config.path, { replace: true })
   }
 
   // Applies filter and sort settings from the sidebar
@@ -479,6 +495,11 @@ export function TableBrowsePage({ table }: { table: string }) {
                   }}
                 />
               </Box>
+              {loadFailed ? (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {t('common.tableLoadFailed', 'This table could not be loaded.')}
+                </Alert>
+              ) : null}
               <TableRecords
                 table={schema?.table}
                 payload={payload}

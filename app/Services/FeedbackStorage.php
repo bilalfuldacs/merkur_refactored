@@ -11,7 +11,7 @@ class FeedbackStorage
     /**
      * @var list<string>
      */
-    public const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+    public const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'doc', 'docx', 'txt'];
 
     public function store(FeedbackSubmission $feedback, UploadedFile $file): void
     {

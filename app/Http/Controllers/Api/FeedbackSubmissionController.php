@@ -207,8 +207,14 @@ class FeedbackSubmissionController extends Controller
             return response()->json(['message' => 'Screenshot not found.'], 404);
         }
 
+        $filename = basename($path);
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $downloadName = in_array($extension, ['pdf', 'doc', 'docx', 'txt'], true)
+            ? 'attachment.'.$extension
+            : $filename;
+
         return response()->file($path, [
-            'Content-Disposition' => 'inline; filename="'.basename($path).'"',
+            'Content-Disposition' => 'inline; filename="'.$downloadName.'"',
         ]);
     }
 

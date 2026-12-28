@@ -50,6 +50,11 @@ class ConfigTable extends Model
         return 'ID';
     }
 
+    public function isSystem(): bool
+    {
+        return (string) $this->table_type === 'system';
+    }
+
     /**
      * @return array<string, string>
      */

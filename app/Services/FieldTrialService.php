@@ -362,6 +362,7 @@ class FieldTrialService
         ];
 
         if ($id > 0) {
+            $this->requireGameAccess($user, $id);
             $existing = DB::table('field_trial_games')->where('ID', $id)->first(['ID']);
             if ($existing === null) {
                 throw new InvalidArgumentException('That field-trial game was not found.');
