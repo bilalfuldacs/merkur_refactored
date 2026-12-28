@@ -107,21 +107,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         ->where('table', 'bd_markets|bd_segments')
         ->whereNumber('id');
     Route::get('/field-trials/lookups', [FieldTrialController::class, 'lookups']);
-    Route::get('/field-trials', [FieldTrialController::class, 'tree']);
-    Route::get('/field-trials/market', [FieldTrialController::class, 'market']);
-    Route::get('/field-trials/options', [FieldTrialController::class, 'options']);
-    Route::post('/field-trials/games', [FieldTrialController::class, 'saveGame']);
-    Route::delete('/field-trials/games/{id}', [FieldTrialController::class, 'deleteGame'])->whereNumber('id');
-    Route::post('/field-trials/venues', [FieldTrialController::class, 'saveVenue']);
-    Route::post('/field-trials/partners', [FieldTrialController::class, 'savePartner']);
-    Route::get('/field-trials/games/{id}/history', [FieldTrialController::class, 'history'])->whereNumber('id');
-    Route::get('/field-trials/games/{id}/media', [FieldTrialController::class, 'media'])->whereNumber('id');
-    Route::post('/field-trials/games/{id}/media', [FieldTrialController::class, 'uploadMedia'])->whereNumber('id');
-    Route::delete('/field-trials/games/{id}/media', [FieldTrialController::class, 'deleteMedia'])->whereNumber('id');
-    Route::get('/field-trials/games/{id}/media-file', [FieldTrialController::class, 'mediaFile'])->whereNumber('id');
-    Route::get('/field-trials/games/{id}/media/{file}', [FieldTrialController::class, 'mediaFile'])
-        ->whereNumber('id')
-        ->where('file', '[a-f0-9]{16}');
+    Route::get('/field-trials/catalog', [FieldTrialController::class, 'catalog']);
+    Route::put('/field-trials/catalog', [FieldTrialController::class, 'saveCatalog']);
+    Route::get('/field-trials/assets', [FieldTrialController::class, 'assets']);
+    Route::post('/field-trials/assets', [FieldTrialController::class, 'uploadAsset']);
+    Route::get('/field-trials/assets/{id}/file', [FieldTrialController::class, 'assetFile'])->whereNumber('id');
+    Route::delete('/field-trials/assets/{id}', [FieldTrialController::class, 'deleteAsset'])->whereNumber('id');
     Route::get('/tasks', [TasksController::class, 'index']);
     Route::get('/tables-catalog', [TablesCatalogController::class, 'index']);
     Route::get('/tables/{table}/view', [TableViewSchemaController::class, 'show'])

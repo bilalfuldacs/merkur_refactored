@@ -32,34 +32,50 @@ export function emptyCatalog(): Catalog {
   }
 }
 
-export function loadCatalog(): Catalog {
-  try {
-    const raw = localStorage.getItem(STORE_KEY)
-    if (!raw) return emptyCatalog()
-    const parsed = JSON.parse(raw) as Partial<Catalog>
-    return {
-      markets: Array.isArray(parsed.markets) ? parsed.markets : [],
-      partners: Array.isArray(parsed.partners) ? parsed.partners : [],
-      venues: Array.isArray(parsed.venues) ? parsed.venues : [],
-      venueEdits: Array.isArray(parsed.venueEdits) ? parsed.venueEdits : [],
-      installations: Array.isArray(parsed.installations) ? parsed.installations : [],
-      issues: Array.isArray(parsed.issues) ? parsed.issues : [],
-      plans: Array.isArray(parsed.plans) ? parsed.plans : [],
-      performance: Array.isArray(parsed.performance) ? parsed.performance : [],
-      insights: parsed.insights && typeof parsed.insights === 'object' ? parsed.insights : {},
-      uploads: Array.isArray(parsed.uploads) ? parsed.uploads : [],
-    }
-  } catch {
-    return emptyCatalog()
+export function parseCatalog(value: unknown): Catalog {
+  const parsed = value && typeof value === 'object' ? value as Partial<Catalog> : {}
+  return {
+    markets: Array.isArray(parsed.markets) ? parsed.markets : [],
+    partners: Array.isArray(parsed.partners) ? parsed.partners : [],
+    venues: Array.isArray(parsed.venues) ? parsed.venues : [],
+    venueEdits: Array.isArray(parsed.venueEdits) ? parsed.venueEdits : [],
+    installations: Array.isArray(parsed.installations) ? parsed.installations : [],
+    issues: Array.isArray(parsed.issues) ? parsed.issues : [],
+    plans: Array.isArray(parsed.plans) ? parsed.plans : [],
+    performance: Array.isArray(parsed.performance) ? parsed.performance : [],
+    insights: parsed.insights && typeof parsed.insights === 'object' ? parsed.insights : {},
+    uploads: Array.isArray(parsed.uploads) ? parsed.uploads : [],
   }
 }
 
-export function saveCatalog(catalog: Catalog): boolean {
+export function catalogHasRecords(catalog: Catalog): boolean {
+  return catalog.markets.length > 0
+    || catalog.partners.length > 0
+    || catalog.venues.length > 0
+    || catalog.venueEdits.length > 0
+    || catalog.installations.length > 0
+    || catalog.issues.length > 0
+    || catalog.plans.length > 0
+    || catalog.performance.length > 0
+    || catalog.uploads.length > 0
+    || Object.keys(catalog.insights).length > 0
+}
+
+export function readLegacyCatalog(): Catalog | null {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(catalog))
-    return true
+    const raw = localStorage.getItem(STORE_KEY)
+    if (!raw) return null
+    return parseCatalog(JSON.parse(raw))
   } catch {
-    return false
+    return null
+  }
+}
+
+export function clearLegacyCatalog(): void {
+  try {
+    localStorage.removeItem(STORE_KEY)
+  } catch {
+    // Ignore browsers that block storage cleanup.
   }
 }
 

@@ -8,7 +8,7 @@ import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
 import Box from '@mui/material/Box'
-import { getFieldTrialLookups } from '@/api/fieldTrials'
+import { getFieldTrialCatalog, getFieldTrialLookups, saveFieldTrialCatalog } from '@/api/fieldTrials'
 import { getTableRowHistory, uploadTableAsset } from '@/api'
 import type { TableHistoryRevision } from '@/api'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
@@ -28,8 +28,10 @@ import {
   buildData,
   cleanName,
   customerTabsFor,
+  catalogHasRecords,
+  clearLegacyCatalog,
+  emptyCatalog,
   emptyLookups,
-  loadCatalog,
   lookupMarket,
   lookupPartnersForMarket,
   lookupVenuesFor,
@@ -41,9 +43,10 @@ import {
   partnerAlreadyRecorded,
   partnerDbId,
   partnersForMarket,
+  parseCatalog,
   personLabel,
+  readLegacyCatalog,
   sameName,
-  saveCatalog,
   saveVenueRecord,
   tabId,
   uniq,
@@ -307,7 +310,7 @@ export default function FieldTrialsPage() {
   const { navigate } = useAppPath()
   const contentRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [catalog, setCatalog] = useState<Catalog>(() => loadCatalog())
+  const [catalog, setCatalog] = useState<Catalog>(() => emptyCatalog())
   const [lookups, setLookups] = useState<Lookups>(emptyLookups)
   const [state, setState] = useState<PageState>(initialState)
   const [lastMarket, setLastMarket] = useState(SEED_MARKET_TABS[0])
@@ -340,6 +343,22 @@ export default function FieldTrialsPage() {
 
   useEffect(() => {
     let cancelled = false
+    void getFieldTrialCatalog()
+      .then(async (payload) => {
+        if (cancelled) return
+        let next = parseCatalog(payload)
+        const legacy = readLegacyCatalog()
+        if (legacy && !catalogHasRecords(next) && catalogHasRecords(legacy)) {
+          next = parseCatalog(await saveFieldTrialCatalog(legacy))
+          clearLegacyCatalog()
+        } else if (legacy) {
+          clearLegacyCatalog()
+        }
+        if (!cancelled) setCatalog(next)
+      })
+      .catch(() => {
+        if (!cancelled) setSetupError('Field Trial records could not be loaded from the database.')
+      })
     void getFieldTrialLookups()
       .then((payload) => {
         if (cancelled) return
@@ -702,13 +721,15 @@ export default function FieldTrialsPage() {
     })
   }
 
-  function persist(next: Catalog): boolean {
-    if (!saveCatalog(next)) {
-      setSetupError('This browser could not save the record in local storage.')
+  async function persist(next: Catalog): Promise<boolean> {
+    try {
+      const saved = parseCatalog(await saveFieldTrialCatalog(next))
+      setCatalog(saved)
+      return true
+    } catch {
+      setSetupError('The Field Trial record could not be saved in the database.')
       return false
     }
-    setCatalog(next)
-    return true
   }
 
   async function saveSetup(event: FormEvent) {
@@ -751,11 +772,11 @@ export default function FieldTrialsPage() {
       const existingIndex = marketsNext.findIndex((market) => market.jurisdictionId === record.jurisdictionId || sameName(market.name, name))
       if (existingIndex >= 0) marketsNext[existingIndex] = record
       else marketsNext.push(record)
-      if (!persist({ ...catalog, markets: marketsNext })) return
+      if (!await persist({ ...catalog, markets: marketsNext })) return
       try {
         await persistPendingAssets('market', name, '', null)
       } catch {
-        setSetupError('The market was saved, but assets could not be stored in this browser.')
+        setSetupError('The market was saved, but assets could not be stored.')
       }
       setSetupMode('edit')
       setSetupSaved(true)
@@ -791,7 +812,7 @@ export default function FieldTrialsPage() {
         local: true,
         source: 'local',
       }
-      if (!persist({ ...catalog, issues: upsertById(catalog.issues, record) })) return
+      if (!await persist({ ...catalog, issues: upsertById(catalog.issues, record) })) return
       setSetupSaved(true)
       setEditKey(record.id || '')
       patch({ marketSection: 3 })
@@ -827,7 +848,7 @@ export default function FieldTrialsPage() {
         savedAt: new Date().toLocaleString(),
         local: true,
       }
-      if (!persist({ ...catalog, plans: upsertById(catalog.plans, record) })) return
+      if (!await persist({ ...catalog, plans: upsertById(catalog.plans, record) })) return
       setSetupKind('')
       if (state.view === 'planner') setView('planner', market, record.venue || 'All')
       else {
@@ -856,14 +877,14 @@ export default function FieldTrialsPage() {
       insight.netWin = cleanName(form.netWin) || insight.netWin || ''
       insight.gamesPlayed = cleanName(form.gamesPlayed) || insight.gamesPlayed || ''
       insight.attraction = cleanName(form.attraction) || insight.attraction || ''
-      if (!persist({ ...catalog, performance: [...catalog.performance, record], insights: { ...catalog.insights, [market]: insight } })) return
+      if (!await persist({ ...catalog, performance: [...catalog.performance, record], insights: { ...catalog.insights, [market]: insight } })) return
       setSetupKind('')
       patch({ marketSection: 4 })
       setView('market', market)
       return
     }
     if (setupKind === 'insights') {
-      if (!persist({
+      if (!await persist({
         ...catalog,
         insights: {
           ...catalog.insights,
@@ -939,11 +960,11 @@ export default function FieldTrialsPage() {
         local: true,
         source: 'local',
       }
-      if (!persist({ ...catalog, installations: upsertById(catalog.installations, record) })) return
+      if (!await persist({ ...catalog, installations: upsertById(catalog.installations, record) })) return
       try {
         await persistPendingAssets('installation', market, venue.customer, venue)
       } catch {
-        setSetupError('The installation was saved, but assets could not be stored in this browser.')
+        setSetupError('The installation was saved, but assets could not be stored.')
       }
       setSetupMode('edit')
       setSetupSaved(true)
@@ -967,11 +988,11 @@ export default function FieldTrialsPage() {
           partnerId: existing.partnerId || partnerDbId(lookups, existing),
           local: true,
         }
-        if (!persist(upsertPartner(catalog, record))) return
+        if (!await persist(upsertPartner(catalog, record))) return
         try {
           await persistPendingAssets('partner', market, existing.name, null)
         } catch {
-          setSetupError('The partner was saved, but assets could not be stored in this browser.')
+          setSetupError('The partner was saved, but assets could not be stored.')
           return
         }
         setSetupSaved(true)
@@ -999,11 +1020,11 @@ export default function FieldTrialsPage() {
         local: true,
       }
       const nextCatalog = upsertPartner(catalog, record)
-      if (!persist(nextCatalog)) return
+      if (!await persist(nextCatalog)) return
       try {
         await persistPendingAssets('partner', market, name, null)
       } catch {
-        setSetupError('The partner was saved, but assets could not be stored in this browser.')
+        setSetupError('The partner was saved, but assets could not be stored.')
       }
       setSetupMode('edit')
       setSetupSaved(true)
@@ -1049,11 +1070,11 @@ export default function FieldTrialsPage() {
         savedAt: new Date().toLocaleString(),
       }
       const nextCatalog = saveVenueRecord(catalog, venue)
-      if (!persist(nextCatalog)) return
+      if (!await persist(nextCatalog)) return
       try {
         await persistPendingAssets('venue', market, partner, venue)
       } catch {
-        setSetupError('The venue was saved, but assets could not be stored in this browser.')
+        setSetupError('The venue was saved, but assets could not be stored.')
         return
       }
       setSetupSaved(true)
@@ -1093,11 +1114,11 @@ export default function FieldTrialsPage() {
       local: true,
     }
     const nextCatalog = { ...catalog, venues: [...catalog.venues, venue] }
-    if (!persist(nextCatalog)) return
+    if (!await persist(nextCatalog)) return
     try {
       await persistPendingAssets('venue', market, partner, venue)
     } catch {
-      setSetupError('The venue was saved, but assets could not be stored in this browser.')
+      setSetupError('The venue was saved, but assets could not be stored.')
     }
     setSetupMode('edit')
     setSetupSaved(true)
@@ -1415,6 +1436,7 @@ export default function FieldTrialsPage() {
                 fileRef={fileRef}
                 notice={uploadNotice}
                 onValidate={() => {
+                  void (async () => {
                   const files = [...(fileRef.current?.files || [])]
                   const accepted = files.filter((file) => file.name.toLowerCase().endsWith('.xlsx'))
                   if (accepted.length) {
@@ -1435,7 +1457,7 @@ export default function FieldTrialsPage() {
                       if (index >= 0) uploads[index] = record
                       else uploads.push(record)
                     })
-                    persist({ ...catalog, uploads })
+                    await persist({ ...catalog, uploads })
                   }
                   setUploadNotice(files.length
                     ? files.map((file) => (
@@ -1445,12 +1467,13 @@ export default function FieldTrialsPage() {
                       </div>
                     ))
                     : <div className="ft-notice mt-2">Select at least one .xlsx file.</div>)
+                  })()
                 }}
               />
             ) : null}
           </div>
 
-          <p className="small text-secondary mt-3 mb-0">Market, partner, venue, PMM, installation counts, field-trial games and market insights come from the MERKUR database. Records added on this screen are stored in this browser only. N/A means unavailable or not reliably derivable.</p>
+          <p className="small text-secondary mt-3 mb-0">Market, partner, venue, PMM, installation counts, field-trial games and market insights come from the MERKUR database. Records added on this screen are stored in the database. N/A means unavailable or not reliably derivable.</p>
         </div>
       </Box>
       <AppFooter />
@@ -1866,7 +1889,7 @@ function AssetPane({
     <div className="ft-asset-pane">
       <p className="small text-secondary">
         {saved
-          ? 'Upload files for this Field Trial record. Files stay in this browser, and are also sent to the MERKUR table when a matching database record exists.'
+          ? 'Upload files for this Field Trial record. Files are stored in the database, and are also sent to the MERKUR table when a matching database record exists.'
           : 'Choose files now. They will be stored when you save this record.'}
       </p>
       <label className="btn btn-outline-secondary btn-sm mb-3">
@@ -1961,7 +1984,7 @@ function OverallView({
     <>
       <div className="ft-kpi-layout mb-3">
         <div className="ft-kpi-group ft-kpi-group--scope" role="group" aria-label="Market scope">
-          <Kpi label="Markets" value={scopedMarkets.length} sub="Field Trial markets in this browser" onClick={() => onMarket(state.market === 'All' ? markets[0] : state.market)} />
+          <Kpi label="Markets" value={scopedMarkets.length} sub="Field Trial markets in the database" onClick={() => onMarket(state.market === 'All' ? markets[0] : state.market)} />
           <Kpi label="Customers / partners" value={partners.length} sub="Distinct within market" />
           <Kpi label="Venues" value={vs.length} sub="Populated venue records" onClick={onVenueDashboard} />
         </div>
@@ -2999,7 +3022,7 @@ function UploadView({
             <input ref={fileRef} id="files" className="form-control" type="file" accept=".xlsx" multiple aria-label="Choose Excel files" />
             <p className="mt-3 mb-0"><Btn className="btn btn-primary btn-sm" onClick={onValidate}>Validate selected files</Btn></p>
           </div>
-          <p className="small text-secondary mt-2">Selected workbook names are stored in this browser as the latest local source check. Worksheet parsing is still a later ingestion step, so the dashboard continues to use MERKUR data, the snapshot and Field Trial records.</p>
+          <p className="small text-secondary mt-2">Selected workbook names are stored in the database as the latest source check. Worksheet parsing is still a later ingestion step, so the dashboard continues to use MERKUR data, the snapshot and Field Trial records.</p>
           <div id="uploadResult" aria-live="polite">{notice}</div>
         </section>
         <section className="ft-panel">

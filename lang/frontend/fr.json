@@ -89,7 +89,8 @@
     "madeWith": "Fait avec",
     "location": "à Meckenheim et Lübbecke",
     "copyright": "© 2022–2026, adp MERKUR GmbH • Réservé à un usage autorisé",
-    "poweredBy": "powered by Strategic Intelligence Hub"
+    "poweredBy": "powered by Strategic Intelligence Hub",
+    "privacySettings": "Paramètres de confidentialité"
   },
   "search": {
     "placeholder": "Jeu, feature, version, #t, …",

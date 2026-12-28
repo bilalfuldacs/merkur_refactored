@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import hubLogo from '@/assets/brand/strategic-intelligence-hub-light.svg'
+import { CookieSettingsButton } from '@/consent'
 import { useI18n } from '@/i18n'
 
 export function AppFooter() {
@@ -45,6 +46,8 @@ export function AppFooter() {
 
         <Typography variant="caption" color="text.secondary">
           {t('footer.copyright', '© 2022–2026, adp MERKUR GmbH • Authorized use only')}
+          {' · '}
+          <CookieSettingsButton />
         </Typography>
       </Box>
     </Box>

@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import hubLogo from '@/assets/brand/strategic-intelligence-hub-light.svg'
 import { BrandWordmark, MerkurLogo } from '@/components/brand'
+import { CookieSettingsButton } from '@/consent'
 import { AuthShell } from '@/components/layout'
 import { useI18n } from '@/i18n'
 import { APP_PATHS, useAppPath } from '@/routing'
@@ -108,6 +109,8 @@ export default function LoginPage() {
             sx={{ display: 'block', textAlign: 'center', mt: 1.5 }}
           >
             {t('footer.copyright', '© 2022–2026, adp MERKUR GmbH • Authorized use only')}
+            {' · '}
+            <CookieSettingsButton />
           </Typography>
         </Box>
 
@@ -117,6 +120,8 @@ export default function LoginPage() {
           sx={{ display: { xs: 'none', md: 'block' }, textAlign: 'center', mt: 5 }}
         >
           {t('footer.copyright', '© 2022–2026, adp MERKUR GmbH • Authorized use only')}
+          {' · '}
+          <CookieSettingsButton />
         </Typography>
       </Container>
     </AuthShell>

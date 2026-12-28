@@ -5,6 +5,7 @@ import Box from '@mui/material/Box'
 import MenuItem from '@mui/material/MenuItem'
 import Typography from '@mui/material/Typography'
 import { createPublicFeedback } from '@/api'
+import { CookieSettingsButton } from '@/consent'
 import { AuthShell } from '@/components/layout'
 import { AppButton, AppTextField } from '@/components/ui'
 import { APP_PATHS, useAppPath } from '@/routing'
@@ -116,6 +117,9 @@ export default function PublicFeedbackPage() {
         <AppButton variant="text" data-cy="public-feedback-back" sx={{ mt: 2 }} onClick={() => navigate(APP_PATHS.login)}>
           Back to sign in
         </AppButton>
+        <Box sx={{ mt: 1, color: 'text.secondary', fontSize: 12 }}>
+          <CookieSettingsButton />
+        </Box>
       </Box>
     </AuthShell>
   )
