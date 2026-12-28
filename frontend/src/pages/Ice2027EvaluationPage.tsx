@@ -998,6 +998,7 @@ export default function Ice2027EvaluationPage() {
             <Box sx={{ p: { xs: 1.5, md: 2.5 } }}>
               <Box sx={{ mb: 2 }}>
                 <AppTextField
+                  dataCy="ice-eval-search"
                   size="small"
                   fullWidth
                   type="search"

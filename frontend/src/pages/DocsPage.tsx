@@ -142,7 +142,7 @@ export default function DocsPage() {
               <MenuBookOutlinedIcon sx={{ color: 'merkur.pink', fontSize: 28 }} />
               {t('pages.docs', 'Docs')}
             </Typography>
-            <AppButton size="small" startIcon={<UploadFileOutlinedIcon />} onClick={openCreate}>
+            <AppButton size="small" data-cy="docs-upload" startIcon={<UploadFileOutlinedIcon />} onClick={openCreate}>
               {t('common.upload', 'Upload')}
             </AppButton>
           </Box>

@@ -62,6 +62,7 @@ export function TableRecordField({
 
   return (
     <Box
+      data-cy={`table-field-${column.key}`}
       sx={{
         display: 'grid',
         gridTemplateColumns: { xs: '1fr', md: 'minmax(140px, 28%) minmax(0, 1fr)' },
@@ -265,6 +266,15 @@ export function TableRecordField({
               onChange={(next) => onChange(column.key, next)}
             />
           )
+        ) : column.kind === 'date' ? (
+          <AppTextField
+            id={`field-${column.key}`}
+            size="small"
+            value={formatTextValue(value)}
+            disabled={readOnly}
+            placeholder={column.placeholder ?? 'YYYY-MM-DD'}
+            onChange={(event) => onChange(column.key, event.target.value)}
+          />
         ) : column.kind === 'number' ? (
           <AppTextField
             id={`field-${column.key}`}
@@ -305,6 +315,17 @@ export function TableRecordField({
             }
             label={<Typography variant="caption">Empty</Typography>}
           />
+        ) : null}
+        {column.geoLink && formatTextValue(value).trim() ? (
+          <Box
+            component="a"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatTextValue(value))}`}
+            target="_blank"
+            rel="noreferrer"
+            sx={{ display: 'inline-block', mt: 0.5, color: 'info.main', fontWeight: 700, fontSize: 13 }}
+          >
+            Open in maps
+          </Box>
         ) : null}
         {column.help ? (
           <Typography variant="caption" color="info.main" sx={{ display: 'block', mt: 0.5 }}>

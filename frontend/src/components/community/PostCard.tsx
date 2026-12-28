@@ -18,7 +18,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Typography from '@mui/material/Typography'
 import type { CommunityComment, CommunityPerson, CommunityPost, MentionablePerson } from '@/api'
 import { catalogTitle, useI18n } from '@/i18n'
-import { createCommunityComment, getCommunityComments, getCommunityLikes } from '@/api'
+import { apiFile, createCommunityComment, getCommunityComments, getCommunityLikes } from '@/api'
 import { AppButton } from '@/components/ui'
 import { UserAvatar } from '@/components/user'
 import { formatFeedAgo, kindLabel, personName, postBody, postKind, postTitle, stripPostHtml } from './format'
@@ -60,6 +60,35 @@ export function PostCard({
   const kind = postKind(post)
   const title = postTitle(post.note)
   const body = postBody(post.note)
+  const [storedPreview, setStoredPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!post.image_url || post.imagePreview) {
+      setStoredPreview(null)
+      return
+    }
+    let objectUrl: string | null = null
+    let cancelled = false
+    void apiFile(post.image_url)
+      .then((blob) => {
+        if (cancelled) {
+          return
+        }
+        objectUrl = URL.createObjectURL(blob)
+        setStoredPreview(objectUrl)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStoredPreview(null)
+        }
+      })
+    return () => {
+      cancelled = true
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+  }, [post.ID, post.imagePreview, post.image_url])
 
   useEffect(() => {
     setDraft(stripPostHtml(post.note))
@@ -147,6 +176,7 @@ export function PostCard({
 
   return (
     <Box
+      data-cy={`community-post-${post.ID}`}
       sx={{
         mb: 2,
         border: '1px solid',
@@ -233,10 +263,10 @@ export function PostCard({
         ) : null}
       </Box>
 
-      {post.imagePreview ? (
+      {post.imagePreview || storedPreview ? (
         <Box
           component="img"
-          src={post.imagePreview}
+          src={post.imagePreview || storedPreview || ''}
           alt=""
           sx={{ display: 'block', width: '100%', height: { xs: 160, md: 220 }, objectFit: 'cover', bgcolor: 'grey.100' }}
         />

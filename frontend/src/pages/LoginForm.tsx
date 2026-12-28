@@ -59,7 +59,7 @@ export function LoginForm() {
 
   return (
     <AppCard accent>
-      <Stack component="form" onSubmit={handleSubmit} spacing={2.5} noValidate>
+      <Stack component="form" onSubmit={handleSubmit} spacing={2.5} noValidate data-cy="login-form">
         <Stack spacing={0.5} sx={{ mb: 1, textAlign: 'center' }}>
           <Typography variant="h5" component="h1" sx={{ fontWeight: 800 }}>
             {t('login.title', 'Sign in to continue')}
@@ -70,12 +70,13 @@ export function LoginForm() {
         </Stack>
 
         {formError ? (
-          <Alert severity="error" variant="outlined">
+          <Alert severity="error" variant="outlined" data-cy="login-error">
             {formError}
           </Alert>
         ) : null}
 
         <AppTextField
+          dataCy="login-email"
           type="email"
           name="email"
           autoComplete="email"
@@ -95,6 +96,7 @@ export function LoginForm() {
         />
 
         <AppTextField
+          dataCy="login-password"
           type="password"
           name="password"
           autoComplete="current-password"
@@ -118,6 +120,7 @@ export function LoginForm() {
           fullWidth
           loading={isSubmitting}
           endIcon={<ArrowForwardIcon />}
+          data-cy="login-submit"
         >
           {t('login.submit', 'Sign in')}
         </AppButton>
@@ -126,6 +129,7 @@ export function LoginForm() {
           <Box
             component="button"
             type="button"
+            data-cy="login-forgot"
             onClick={() => navigate(APP_PATHS.forgotPassword)}
             sx={{ border: 0, p: 0, bgcolor: 'transparent', color: 'info.main', cursor: 'pointer', font: 'inherit', '&:hover': { textDecoration: 'underline' } }}
           >

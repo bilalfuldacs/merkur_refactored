@@ -111,7 +111,47 @@ export function RecordCell({
     )
   }
 
-  return <LinkedValue value={asText(row[column.key])} link={column.link} onOpen={onOpen} />
+  const raw = asText(row[column.key])
+  const shown = column.kind === 'date' ? niceDate(raw) : truncateBrowse(raw)
+  if (column.geoLink && raw?.trim()) {
+    return (
+      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+        <LinkedValue value={shown} link={column.link} onOpen={onOpen} />
+        <Box
+          component="a"
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(raw)}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          sx={{ color: 'info.main', fontWeight: 700, fontSize: 12 }}
+        >
+          Map
+        </Box>
+      </Box>
+    )
+  }
+
+  return <LinkedValue value={shown} link={column.link} onOpen={onOpen} />
+}
+
+function niceDate(value: string | null): string | null {
+  if (!value) {
+    return value
+  }
+  if (/^\d{4}-00-00/.test(value)) {
+    return value.slice(0, 4)
+  }
+  if (/^\d{4}-\d{2}-00/.test(value)) {
+    return value.slice(0, 7)
+  }
+  return value
+}
+
+function truncateBrowse(value: string | null): string | null {
+  if (!value || value.length <= 45) {
+    return value
+  }
+  return `${value.slice(0, 20)}…${value.slice(-20)}`
 }
 
 function LinkedValue({

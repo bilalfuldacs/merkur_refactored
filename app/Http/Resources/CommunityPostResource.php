@@ -20,7 +20,11 @@ class CommunityPostResource extends JsonResource
             'mod_by' => $this->mod_by,
             'table' => $this->getAttribute('table'),
             'item_ID' => $this->item_ID,
+            'parent_ID' => $this->parent_ID,
             'note' => $this->note,
+            'image_url' => \App\Http\Controllers\Api\CommunityPostController::previewPath((int) $this->ID) !== null
+                ? '/community-posts/'.$this->ID.'/preview'
+                : null,
             'num_comments' => $this->num_comments,
             'num_replies' => $this->num_replies,
             'num_likes' => $this->num_likes,

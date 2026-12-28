@@ -114,6 +114,7 @@ export function TableBrowsePage({ table }: { table: string }) {
     resetToDefault,
     useDefaultView,
     useStoredDraft,
+    applyPreset,
     viewMode,
     hasStoredDraft,
     draftRestored,
@@ -127,6 +128,17 @@ export function TableBrowsePage({ table }: { table: string }) {
   // -------------------------------------------------------------
   // EFFECTS (LIFECYCLE HOOKS)
   // -------------------------------------------------------------
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.ctrlKey && event.altKey && event.key.toLowerCase() === 'n' && !creating && recordId === null) {
+        event.preventDefault()
+        openNewRecord()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [creating, recordId, schema])
 
   // Effect 1: Updates browser tab title (e.g. "Games (Table) | MERKURflow")
   useEffect(() => {
@@ -236,6 +248,11 @@ export function TableBrowsePage({ table }: { table: string }) {
 
   function handleSelectDraftView() {
     useStoredDraft()
+    setPage(1)
+  }
+
+  function handleSelectPreset(presetId: number) {
+    applyPreset(presetId)
     setPage(1)
   }
 
@@ -430,6 +447,7 @@ export function TableBrowsePage({ table }: { table: string }) {
                 sx={{ display: 'flex', alignItems: 'stretch', mb: 2 }}
               >
                 <AppTextField
+                  dataCy="table-search"
                   name="q"
                   value={searchDraft}
                   onChange={(event) => setSearchDraft(event.target.value)}
@@ -449,6 +467,7 @@ export function TableBrowsePage({ table }: { table: string }) {
                 <AppButton
                   type="submit"
                   color="info"
+                  data-cy="table-search-submit"
                   aria-label={t('common.find', 'Find')}
                   startIcon={<SearchIcon />}
                   sx={{
@@ -482,6 +501,7 @@ export function TableBrowsePage({ table }: { table: string }) {
                 onResetToDefault={handleResetToDefault}
                 onSelectDefaultView={handleSelectDefaultView}
                 onSelectDraftView={handleSelectDraftView}
+                onSelectPreset={handleSelectPreset}
                 onNew={openNewRecord}
                 onLinkedCreate={linkedChain ? openLinkedCreate : undefined}
                 onExport={handleExport}

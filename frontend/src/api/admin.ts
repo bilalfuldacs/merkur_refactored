@@ -23,6 +23,8 @@ export type AdminTableHistoryRow = {
   title: string
   has_history: boolean
   history_table_exists: boolean
+  triggers_present?: boolean
+  schema_ok?: boolean
 }
 
 export async function getAdminAttachmentsTrash(): Promise<AdminTrashItem[]> {
@@ -50,6 +52,44 @@ export async function getAdminTableHistory(): Promise<{
   tables: AdminTableHistoryRow[]
 }> {
   return apiRequest('/admin/table-history')
+}
+
+export async function ensureAdminTableHistory(table: string): Promise<{
+  command: string
+  tables: AdminTableHistoryRow[]
+}> {
+  return apiRequest(`/admin/table-history/${encodeURIComponent(table)}`, { method: 'POST' })
+}
+
+export function getAdminBasicStats(): Promise<{
+  previous: { start: string; end: string; logins: number }
+  current: { start: string; end: string; logins: number }
+  change_percent: number | null
+}> {
+  return apiRequest('/admin/basic-stats')
+}
+
+export function getAdminActiveUsers(): Promise<{ count: number; usernames: string[]; joined: string }> {
+  return apiRequest('/admin/active-users')
+}
+
+export function getAdminReferencingConstraints(
+  table: string,
+  id?: number,
+): Promise<{ table: string; id: number | null; references: Array<{ table: string; id: number; label: string; column: string }> }> {
+  const params = new URLSearchParams({ table })
+  if (id) {
+    params.set('id', String(id))
+  }
+  return apiRequest(`/admin/referencing-constraints?${params}`)
+}
+
+export function findAdminAttachments(query: string): Promise<{ files: Array<{ name: string; path: string; size: number }> }> {
+  const params = new URLSearchParams()
+  if (query.trim()) {
+    params.set('q', query.trim())
+  }
+  return apiRequest(`/admin/attachments-find?${params}`)
 }
 
 export function downloadFeedbackExport(query: Record<string, string | undefined>): Promise<void> {

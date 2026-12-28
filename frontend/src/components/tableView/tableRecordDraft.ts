@@ -82,5 +82,5 @@ export function visibleCreateColumns(schema: TableViewSchema): TableColumn[] {
   if (!schema.incrementing) {
     return schema.columns
   }
-  return schema.columns.filter((column) => column.kind !== 'id' && column.key !== 'ID')
+  return schema.columns.filter((column) => column.kind !== 'id' && column.key !== 'ID' && !column.hiddenMutable)
 }

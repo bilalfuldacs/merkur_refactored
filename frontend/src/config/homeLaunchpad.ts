@@ -68,7 +68,7 @@ export const homeLaunchpadCards: LaunchpadCardItem[] = [
     labelKey: 'nav.roadmap',
     icon: MapOutlinedIcon,
     variant: 'featured',
-    path: APP_PATHS.roadmap,
+    path: APP_PATHS.roadmapGames,
   },
   {
     id: 'community',

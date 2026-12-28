@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography'
 import type { MarketReportMatrix, MarketReportMatrixCell, MarketReportProperty } from '@/api'
 import { UserAvatar } from '@/components/user'
 import { AppButton } from '@/components/ui'
+import { renderLiteMarkdown } from './liteMarkdown'
 import { tableBrowsePath } from '@/config/tablePages'
 import { useI18n } from '@/i18n'
 import { useAppPath } from '@/routing'
@@ -93,7 +94,10 @@ export function PropertyTable({
           {visible.map((row) => (
             <TableRow key={row.key} sx={execOnly || row.in_exec_summary ? undefined : execHiddenSx}>
               <TableCell sx={{ width: '25%', fontWeight: 700, bgcolor: 'grey.50' }}>{row.label}</TableCell>
-              <TableCell sx={{ whiteSpace: 'pre-wrap' }}>{emptyLabel(row.value)}</TableCell>
+              <TableCell
+                sx={{ whiteSpace: 'pre-wrap' }}
+                dangerouslySetInnerHTML={{ __html: row.value ? renderLiteMarkdown(row.value) : emptyLabel(row.value) }}
+              />
             </TableRow>
           ))}
         </TableBody>
@@ -111,6 +115,7 @@ export function ReportSection({
   editableRows,
   notesKey,
   notesValue,
+  meta,
   children,
 }: {
   id: string
@@ -122,6 +127,7 @@ export function ReportSection({
   editableRows?: MarketReportProperty[]
   notesKey?: string
   notesValue?: string | null
+  meta?: { source: string | null; reliability: string | null; period: string | null; comment: string | null } | null
   children: ReactNode
 }) {
   const { t } = useI18n()
@@ -238,6 +244,22 @@ export function ReportSection({
           >
             {cadence}
           </Box>
+          {meta?.period || meta?.reliability || meta?.source ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: 'text.secondary' }}>
+              {meta.reliability ? (
+                <Box
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    bgcolor: meta.reliability === 'green' ? 'success.main' : meta.reliability === 'yellow' ? 'warning.main' : 'error.main',
+                  }}
+                />
+              ) : null}
+              {meta.period ? <Box component="span">{meta.period}</Box> : null}
+              {meta.source ? <Box component="span">{meta.source}</Box> : null}
+            </Box>
+          ) : null}
 
           {snippet ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>

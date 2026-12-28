@@ -27,6 +27,7 @@ export function LanguageSwitcher({ tone = 'brand' }: { tone?: 'light' | 'brand' 
         color="inherit"
         size="small"
         aria-label={`${label}: ${current.native}`}
+        data-cy="nav-language"
         aria-haspopup="menu"
         aria-expanded={anchor ? true : undefined}
         onClick={openMenu}
@@ -53,6 +54,7 @@ export function LanguageSwitcher({ tone = 'brand' }: { tone?: 'light' | 'brand' 
           <MenuItem
             key={item.code}
             selected={item.code === locale}
+            data-cy={`nav-language-${item.code}`}
             onClick={() => choose(item.code)}
           >
             {item.native}

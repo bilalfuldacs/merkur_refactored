@@ -113,6 +113,7 @@ class MarketReportService
             'cluster' => $market?->cluster,
             'iso4217' => $jurisdiction->iso4217,
             'currency_name_english' => $jurisdiction->currency_name_english,
+            'fx' => app(CurrencyRateService::class)->eurQuote($jurisdiction->iso4217),
             'authority' => $authority ? [
                 'name' => $authority->name,
                 'website' => $authority->website,
@@ -211,7 +212,42 @@ class MarketReportService
             'regulatory' => $this->propertyRows($market, ['cntry_reg_rules', 'local_reg_rules']),
             'recommendations' => $this->propertyRows($market, ['immediate', 'medium_term']),
             'notes' => $this->displayValue($market->notes),
+            'metadata' => $this->sectionMetadata($market),
         ];
+    }
+
+    /**
+     * @return array<string, array{source: string|null, reliability: string|null, period: string|null, comment: string|null}>
+     */
+    private function sectionMetadata(MarketLandbased $market): array
+    {
+        $raw = $market->getAttribute('metadata');
+        $decoded = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $headers = $decoded['row_headers'] ?? [];
+        $rows = $decoded['data'] ?? [];
+        if (! is_array($headers) || ! is_array($rows)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($headers as $index => $id) {
+            if (! is_string($id) || $id === '') {
+                continue;
+            }
+            $row = is_array($rows[$index] ?? null) ? $rows[$index] : [];
+            $out[$id] = [
+                'source' => isset($row[0]) && is_scalar($row[0]) ? (string) $row[0] : null,
+                'reliability' => isset($row[1]) && is_scalar($row[1]) ? (string) $row[1] : null,
+                'period' => isset($row[2]) && is_scalar($row[2]) ? (string) $row[2] : null,
+                'comment' => isset($row[3]) && is_scalar($row[3]) ? (string) $row[3] : null,
+            ];
+        }
+
+        return $out;
     }
 
     /**

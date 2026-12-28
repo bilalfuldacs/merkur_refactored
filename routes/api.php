@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAttachmentsTrashController;
+use App\Http\Controllers\Api\AdminOpsController;
 use App\Http\Controllers\Api\AdminTableHistoryController;
 use App\Http\Controllers\Api\AdminUserActivityController;
 use App\Http\Controllers\Api\AuthController;
@@ -59,6 +60,7 @@ Route::post('/password/forgot', [PasswordResetController::class, 'forgot'])->mid
 Route::get('/password/reset', [PasswordResetController::class, 'show'])->middleware('throttle:password-reset');
 Route::post('/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
 Route::get('/scout/remind', ScoutRemindController::class)->middleware('throttle:30,1');
+Route::post('/public/feedback', [FeedbackSubmissionController::class, 'storePublic'])->middleware('throttle:api');
 
 Route::prefix('mars')->middleware(\App\Http\Middleware\AuthenticateMarsToken::class)->group(function () {
     Route::get('/', [MarsApiController::class, 'index']);
@@ -104,6 +106,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/business-development/{table}/{id}/history', [BusinessDevelopmentController::class, 'history'])
         ->where('table', 'bd_markets|bd_segments')
         ->whereNumber('id');
+    Route::get('/field-trials/lookups', [FieldTrialController::class, 'lookups']);
     Route::get('/field-trials', [FieldTrialController::class, 'tree']);
     Route::get('/field-trials/market', [FieldTrialController::class, 'market']);
     Route::get('/field-trials/options', [FieldTrialController::class, 'options']);
@@ -157,6 +160,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/tables/{table}/rows/{id}/assets/file', [TableAssetsController::class, 'show'])
         ->where('table', '[A-Za-z_][A-Za-z0-9_]*')
         ->whereNumber('id');
+    Route::get('/tables/{table}/rows/{id}/delete-precheck', [TableRowsController::class, 'deletePrecheck'])
+        ->where('table', '[A-Za-z_][A-Za-z0-9_]*')
+        ->whereNumber('id');
     Route::get('/tables/{table}/rows/{id}', [TableRowsController::class, 'show'])
         ->where('table', '[A-Za-z_][A-Za-z0-9_]*')
         ->whereNumber('id');
@@ -203,6 +209,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::apiResource('static-faqs', StaticFaqController::class)
         ->parameters(['static-faqs' => 'staticFaq']);
     Route::get('community/mentionables', [CommunityPostController::class, 'mentionables']);
+    Route::get('community-posts/{dynamicPost}/preview', [CommunityPostController::class, 'preview']);
     Route::apiResource('community-posts', CommunityPostController::class)
         ->parameters(['community-posts' => 'dynamicPost']);
     Route::post('community-posts/{dynamicPost}/like', [CommunityPostController::class, 'toggleLike']);
@@ -231,6 +238,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('admin/attachments-trash/purge', [AdminAttachmentsTrashController::class, 'destroy']);
     Route::get('admin/user-activity', [AdminUserActivityController::class, 'index']);
     Route::get('admin/table-history', [AdminTableHistoryController::class, 'index']);
+    Route::post('admin/table-history/{table}', [AdminTableHistoryController::class, 'store'])
+        ->where('table', '[A-Za-z_][A-Za-z0-9_]*');
+    Route::get('admin/basic-stats', [AdminOpsController::class, 'stats']);
+    Route::get('admin/active-users', [AdminOpsController::class, 'activeUsers']);
+    Route::get('admin/referencing-constraints', [AdminOpsController::class, 'constraints']);
+    Route::get('admin/attachments-find', [AdminOpsController::class, 'findAttachment']);
     Route::get('merkuriosity/daily-word', [MerkuriosityController::class, 'dailyWord']);
     Route::post('merkuriosity/guess', [MerkuriosityController::class, 'guess']);
     Route::apiResource('merkuriosity/words', MerkuriosityWordController::class)

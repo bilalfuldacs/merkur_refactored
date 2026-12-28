@@ -346,6 +346,59 @@ class TableRowsService
     }
 
     /**
+     * @return list<array{table: string, id: int, label: string, column: string, item_name: string|null}>
+     */
+    public function deletePrecheck(string $table, User $user, int $id): array
+    {
+        [, $source] = $this->queryContext($table, $user);
+        $this->find($table, $user, $id);
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $constraints = DB::select(
+            'SELECT TABLE_NAME, COLUMN_NAME, item_name, info_column
+             FROM information_schema.KEY_COLUMN_USAGE
+             LEFT JOIN config__tables ON `table` = TABLE_NAME
+             WHERE TABLE_SCHEMA = ? AND REFERENCED_TABLE_NAME = ? AND REFERENCED_COLUMN_NAME = ?
+             ORDER BY config__tables.ID ASC',
+            [$database, $source, 'ID'],
+        );
+
+        $references = [];
+        foreach ($constraints as $constraint) {
+            $refTable = (string) $constraint->TABLE_NAME;
+            $refColumn = (string) $constraint->COLUMN_NAME;
+            $infoColumn = is_string($constraint->info_column) && $constraint->info_column !== ''
+                ? $constraint->info_column
+                : 'ID';
+            if (! $this->isSafeTable($refTable) || ! $this->isSafeColumn($refColumn) || ! $this->isSafeColumn($infoColumn)) {
+                continue;
+            }
+            if (! Schema::hasTable($refTable) || ! Schema::hasColumn($refTable, $refColumn) || ! Schema::hasColumn($refTable, 'ID')) {
+                continue;
+            }
+            $labelColumn = Schema::hasColumn($refTable, $infoColumn) ? $infoColumn : 'ID';
+            $select = $labelColumn === 'ID' ? ['ID'] : ['ID', $labelColumn];
+            $rows = DB::table($refTable)
+                ->select($select)
+                ->where($refColumn, $id)
+                ->limit(50)
+                ->get();
+            foreach ($rows as $row) {
+                $label = trim((string) ($row->{$labelColumn} ?? ''));
+                $references[] = [
+                    'table' => $refTable,
+                    'id' => (int) $row->ID,
+                    'label' => $label !== '' ? $label : '#'.$row->ID,
+                    'column' => $refColumn,
+                    'item_name' => is_string($constraint->item_name) ? $constraint->item_name : null,
+                ];
+            }
+        }
+
+        return $references;
+    }
+
+    /**
      * @return array<string, list<array{id: int, label: string}>>
      */
     public function lookups(string $table, User $user): array
@@ -373,9 +426,15 @@ class TableRowsService
                 $orderColumn = $labelColumn;
             }
 
-            $lookups[$key] = DB::table($relatedTable)
+            $lookupQuery = DB::table($relatedTable)
                 ->select(array_values(array_unique(['ID', $labelColumn])))
-                ->orderBy($orderColumn)
+                ->orderBy($orderColumn);
+            $filter = $column['relation_filter'] ?? null;
+            if (is_string($filter) && $filter !== '' && preg_match('/^[A-Za-z0-9_.<>=\'"\\s()]+$/', $filter) === 1) {
+                $lookupQuery->whereRaw($filter);
+            }
+
+            $lookups[$key] = $lookupQuery
                 ->limit(2000)
                 ->get()
                 ->map(function (object $row) use ($labelColumn): array {
@@ -588,7 +647,7 @@ class TableRowsService
             }
 
             $key = (string) ($column['key'] ?? '');
-            if ($key === '') {
+            if ($key === '' || ! empty($column['no_print']) || ! empty($column['hidden_mutable'])) {
                 continue;
             }
 

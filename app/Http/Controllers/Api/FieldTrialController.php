@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\FieldTrialLookupService;
 use App\Services\FieldTrialService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,22 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class FieldTrialController extends Controller
 {
+    public function lookups(FieldTrialLookupService $lookups): JsonResponse
+    {
+        try {
+            return response()->json(
+                $lookups->lookups(),
+                200,
+                [],
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return response()->json(['error' => 'Field Trial lookups could not be loaded.'], 500);
+        }
+    }
+
     public function tree(Request $request, FieldTrialService $trials): JsonResponse
     {
         return $this->run(function () use ($request, $trials) {

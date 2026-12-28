@@ -166,6 +166,7 @@ export function AppNav({ user, onLogout }: AppNavProps) {
         user={user}
         decolorize={Boolean(user?.decolorize_avatars)}
         showHoverDetails
+        data-cy="nav-profile"
         onClick={() => navigate(APP_PATHS.profile)}
       />
     </Box>
@@ -175,6 +176,7 @@ export function AppNav({ user, onLogout }: AppNavProps) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 'auto' }}>
         <IconButton
+          data-cy="nav-menu"
           aria-label={t('nav.openMenu', 'Open menu')}
           aria-controls={mobileOpen ? drawerId : undefined}
           aria-expanded={mobileOpen}
@@ -256,6 +258,7 @@ export function AppNav({ user, onLogout }: AppNavProps) {
               <Button
                 key={item.id}
                 color="inherit"
+                data-cy={`nav-${item.id}`}
                 aria-label={item.label}
                 aria-haspopup={hasChildren ? 'menu' : undefined}
                 aria-controls={isOpen ? controlsId : undefined}
@@ -356,7 +359,7 @@ function DesktopNavChild({
 
   if (!hasChildren) {
     return (
-      <MenuItem onClick={() => onSelect(item)}>
+      <MenuItem data-cy={`nav-${item.id}`} onClick={() => onSelect(item)}>
         {item.icon ? (
           <ListItemIcon>
             <item.icon fontSize="small" />
@@ -377,7 +380,7 @@ function DesktopNavChild({
 
   return (
     <>
-      <MenuItem onClick={onToggle}>
+      <MenuItem data-cy={`nav-${item.id}`} onClick={onToggle}>
         {item.icon ? (
           <ListItemIcon>
             <item.icon fontSize="small" />
@@ -402,7 +405,7 @@ function DesktopNavChild({
                 {child.label}
               </ListSubheader>
             ) : (
-              <MenuItem key={child.id} sx={{ pl: 4 }} onClick={() => onSelect(child)}>
+              <MenuItem key={child.id} data-cy={`nav-${child.id}`} sx={{ pl: 4 }} onClick={() => onSelect(child)}>
                 {child.icon ? (
                   <ListItemIcon>
                     <child.icon fontSize="small" />
@@ -434,7 +437,7 @@ function MobileNavItem({
 
   if (!hasChildren) {
     return (
-      <ListItemButton onClick={() => onSelect({ id: item.id, label: item.label, path: item.path })}>
+      <ListItemButton data-cy={`nav-${item.id}`} onClick={() => onSelect({ id: item.id, label: item.label, path: item.path })}>
         <ListItemIcon>
           <Icon />
         </ListItemIcon>
@@ -449,6 +452,7 @@ function MobileNavItem({
   return (
     <>
       <ListItemButton
+        data-cy={`nav-${item.id}`}
         onClick={onToggle}
         aria-expanded={expanded}
         aria-controls={panelId}
@@ -496,7 +500,7 @@ function MobileNavChild({
 
   if (!hasChildren) {
     return (
-      <ListItemButton sx={{ pl: 2 + depth * 2 }} onClick={() => onSelect(item)}>
+      <ListItemButton data-cy={`nav-${item.id}`} sx={{ pl: 2 + depth * 2 }} onClick={() => onSelect(item)}>
         {item.icon ? (
           <ListItemIcon>
             <item.icon fontSize="small" />
@@ -518,6 +522,7 @@ function MobileNavChild({
   return (
     <>
       <ListItemButton
+        data-cy={`nav-${item.id}`}
         sx={{ pl: 2 + depth * 2 }}
         onClick={() => setExpanded((current) => !current)}
         aria-expanded={expanded}

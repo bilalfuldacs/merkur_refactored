@@ -25,6 +25,7 @@ export function TableCatalogCard({
     <Box
       component={clickable ? 'button' : 'div'}
       type={clickable ? 'button' : undefined}
+      data-cy={`table-card-${item.table}`}
       onClick={clickable ? () => onOpen?.(item) : undefined}
       sx={{
         height: '100%',

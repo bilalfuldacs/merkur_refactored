@@ -103,7 +103,7 @@ class TableExportService
      */
     private function pdfHtml(array $dataset): string
     {
-        $columns = array_slice($dataset['columns'], 0, 12);
+        $columns = $dataset['columns'];
         $title = $this->e($dataset['title']);
         $infobox = $this->e(mb_substr($dataset['infobox'], 0, 400));
         $generatedFor = $this->e($dataset['generated_for']);
@@ -145,6 +145,7 @@ class TableExportService
   </style>
 </head>
 <body>
+  <p class="meta"><strong>TLP:AMBER</strong></p>
   <h1>{$title}</h1>
   <p class="meta">{$infobox}</p>
   <table>

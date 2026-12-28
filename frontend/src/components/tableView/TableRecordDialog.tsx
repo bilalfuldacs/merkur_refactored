@@ -29,13 +29,14 @@ import Typography from '@mui/material/Typography'
 import {
   createTableRow,
   deleteTableRow,
+  precheckDeleteTableRow,
   getCommunityPosts,
   getTableLookups,
   getTableRow,
   getTableRowHistory,
   updateTableRow,
 } from '@/api'
-import type { RelationLookupOption, TableHistoryRevision, TableRow } from '@/api'
+import type { DeleteReference, RelationLookupOption, TableHistoryRevision, TableRow } from '@/api'
 import { useAuth } from '@/auth'
 import { AppButton } from '@/components/ui'
 import { iconForTable } from '@/components/tables/tableIcons'
@@ -44,7 +45,8 @@ import { relationLabel } from '@/tableView'
 import type { TableViewSchema } from '@/tableView'
 import { TableRecordAssets } from './TableRecordAssets'
 import { TableRecordCommunity } from './TableRecordCommunity'
-import { TableRecordField } from './TableRecordField'
+import { FormColumnList } from './FormColumnList'
+import { SectionMetadataEditor } from './SectionMetadataEditor'
 import { TableRecordHistory } from './TableRecordHistory'
 import {
   clearCreateFormDraft,
@@ -94,6 +96,7 @@ export function TableRecordDialog({
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteRefs, setDeleteRefs] = useState<DeleteReference[]>([])
   const [duplicateMode, setDuplicateMode] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(false)
@@ -113,10 +116,10 @@ export function TableRecordDialog({
   const isNew = creatingBlank || duplicateMode
   const visibleColumns = useMemo(() => {
     if (!isNew || !schema.incrementing) {
-      return schema.columns
+      return schema.columns.filter((column) => !column.hiddenMutable)
     }
 
-    return schema.columns.filter((column) => column.kind !== 'id' && column.key !== 'ID')
+    return schema.columns.filter((column) => column.kind !== 'id' && column.key !== 'ID' && !column.hiddenMutable)
   }, [isNew, schema.columns, schema.incrementing])
   const { primary, extra } = useMemo(
     () => splitColumns(visibleColumns, schema.collapseItem, schema.primaryColumnCount),
@@ -375,6 +378,7 @@ export function TableRecordDialog({
     <Dialog
       open={open}
       onClose={handleClose}
+      data-cy="table-record-dialog"
       fullWidth
       maxWidth={tab === 'assets' && !isNew ? 'lg' : 'md'}
       scroll="paper"
@@ -426,7 +430,7 @@ export function TableRecordDialog({
               </Badge>
             </IconButton>
           ) : null}
-          <IconButton aria-label="Close" onClick={handleClose} size="small" sx={{ width: 40, height: 40 }}>
+          <IconButton data-cy="table-record-close" aria-label="Close" onClick={handleClose} size="small" sx={{ width: 40, height: 40 }}>
             <CloseIcon sx={{ fontSize: 22 }} />
           </IconButton>
         </Box>
@@ -438,6 +442,7 @@ export function TableRecordDialog({
           sx={{ px: 2, minHeight: 48, borderBottom: '1px solid', borderColor: 'divider' }}
         >
           <Tab
+            data-cy="table-record-tab-item"
             value="item"
             icon={<HeadingIcon sx={{ fontSize: 18 }} />}
             iconPosition="start"
@@ -445,6 +450,7 @@ export function TableRecordDialog({
             sx={{ minHeight: 48, fontWeight: 800 }}
           />
           <Tab
+            data-cy="table-record-tab-assets"
             value="assets"
             icon={<HubOutlinedIcon sx={{ fontSize: 18 }} />}
             iconPosition="start"
@@ -452,6 +458,7 @@ export function TableRecordDialog({
             sx={{ minHeight: 48, fontWeight: 800 }}
           />
           <Tab
+            data-cy="table-record-tab-history"
             value="history"
             icon={<HistoryOutlinedIcon sx={{ fontSize: 18 }} />}
             iconPosition="start"
@@ -516,37 +523,38 @@ export function TableRecordDialog({
                 )}
               </Alert>
             ) : null}
-            {primary.map((column) => (
-              <TableRecordField
-                key={column.key}
-                table={table}
-                column={column}
-                row={record}
-                value={draft[column.key]}
-                lookups={lookups[column.key] ?? []}
-                canEdit={schema.canEdit}
-                creating={isNew}
-                onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
-                onOpenRelated={onOpenRelated}
+            <FormColumnList
+              table={table}
+              schema={schema}
+              columns={primary}
+              row={record ?? {}}
+              draft={draft}
+              lookups={lookups}
+              creating={isNew}
+              onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
+              onOpenRelated={onOpenRelated}
+            />
+            {schema.hasSectionMetadata ? (
+              <SectionMetadataEditor
+                value={draft.metadata}
+                readOnly={!schema.canEdit}
+                onChange={(next) => setDraft((current) => ({ ...current, metadata: next }))}
               />
-            ))}
+            ) : null}
             {extra.length > 0 ? (
               <>
                 <Collapse in={showMore}>
-                  {extra.map((column) => (
-                    <TableRecordField
-                      key={column.key}
-                      table={table}
-                      column={column}
-                      row={record}
-                      value={draft[column.key]}
-                      lookups={lookups[column.key] ?? []}
-                      canEdit={schema.canEdit}
-                      creating={isNew}
-                      onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
-                      onOpenRelated={onOpenRelated}
-                    />
-                  ))}
+                  <FormColumnList
+                    table={table}
+                    schema={schema}
+                    columns={extra}
+                    row={record ?? {}}
+                    draft={draft}
+                    lookups={lookups}
+                    creating={isNew}
+                    onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
+                    onOpenRelated={onOpenRelated}
+                  />
                 </Collapse>
                 <AppButton
                   type="button"
@@ -624,7 +632,7 @@ export function TableRecordDialog({
           </AppButton>
         ) : null}
         <Box sx={{ flex: 1 }} />
-        <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={handleClose}>
+        <AppButton type="button" size="medium" variant="outlined" color="inherit" data-cy="table-record-close-action" onClick={handleClose}>
           Close
         </AppButton>
         {schema.canDelete && !isNew && recordId !== null ? (
@@ -632,9 +640,16 @@ export function TableRecordDialog({
             type="button"
             size="medium"
             color="error"
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => {
+              setConfirmDelete(true)
+              setDeleteRefs([])
+              if (recordId !== null) {
+                void precheckDeleteTableRow(table, recordId).then(setDeleteRefs).catch(() => setDeleteRefs([]))
+              }
+            }}
             disabled={saving || loading || deleting}
             startIcon={<DeleteOutlinedIcon />}
+            data-cy="table-record-delete"
           >
             Delete
           </AppButton>
@@ -648,6 +663,7 @@ export function TableRecordDialog({
             onClick={handleDuplicate}
             disabled={saving || loading}
             startIcon={<ContentCopyOutlinedIcon />}
+            data-cy="table-record-duplicate"
           >
             {t('common.duplicate', 'Duplicate')}
           </AppButton>
@@ -664,24 +680,34 @@ export function TableRecordDialog({
             onClick={() => void handleSave()}
             disabled={saving || loading || (!isNew && recordId === null)}
             startIcon={<CheckOutlinedIcon />}
+            data-cy="table-record-save"
           >
             {saving ? (isNew ? t('common.creating', 'Creating…') : t('common.saving', 'Saving…')) : isNew ? t('common.create', 'Create') : t('common.save', 'Save')}
           </AppButton>
         ) : null}
       </DialogActions>
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} aria-labelledby="delete-record-title">
+      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} aria-labelledby="delete-record-title" data-cy="table-delete-dialog">
         <DialogTitle id="delete-record-title">{t('common.deleteAsk', 'Delete this {name}?', { name: itemLabel })}</DialogTitle>
         <DialogContent>
           <DialogContentText>
             This removes the {itemLabel.toLowerCase()} from the table. Files in Asset Hub stay on disk until they are
             deleted there. Other records that still point here will block deletion.
           </DialogContentText>
+          {deleteRefs.length > 0 ? (
+            <Box sx={{ mt: 1.5 }}>
+              {deleteRefs.map((ref) => (
+                <Typography key={`${ref.table}-${ref.id}-${ref.column}`} sx={{ fontSize: 13 }}>
+                  {ref.item_name || ref.table} #{ref.id} {ref.label} ({ref.column})
+                </Typography>
+              ))}
+            </Box>
+          ) : null}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={() => setConfirmDelete(false)}>
+          <AppButton type="button" size="medium" variant="outlined" color="inherit" data-cy="table-delete-cancel" onClick={() => setConfirmDelete(false)}>
             {t('common.cancel', 'Cancel')}
           </AppButton>
-          <AppButton type="button" size="medium" color="error" onClick={() => void handleDelete()} disabled={deleting}>
+          <AppButton type="button" size="medium" color="error" data-cy="table-delete-confirm" onClick={() => void handleDelete()} disabled={deleting || deleteRefs.length > 0}>
             {deleting ? t('common.deleting', 'Deleting…') : t('common.delete', 'Delete')}
           </AppButton>
         </DialogActions>

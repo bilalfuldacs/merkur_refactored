@@ -305,13 +305,13 @@ export default function FeedbackAdminPage() {
                 slotProps={{ inputLabel: { shrink: true } }}
                 sx={{ minWidth: 150 }}
               />
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()}>
+              <AppButton variant="outlined" color="inherit" data-cy="feedback-admin-refresh" onClick={() => void load()}>
                 Refresh
               </AppButton>
-              <AppButton variant="outlined" color="inherit" onClick={clearFilters}>
+              <AppButton variant="outlined" color="inherit" data-cy="feedback-admin-clear" onClick={clearFilters}>
                 Clear
               </AppButton>
-              <AppButton variant="outlined" color="inherit" disabled={busy} onClick={() => void exportCsv()}>
+              <AppButton variant="outlined" color="inherit" data-cy="feedback-admin-export" disabled={busy} onClick={() => void exportCsv()}>
                 Export CSV
               </AppButton>
             </Box>

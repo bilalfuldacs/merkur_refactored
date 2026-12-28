@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { stateFromPreset } from './presetState'
 import { cloneViewState, isDefaultView, serverViewKey, viewStatesEqual } from './state'
 import type { TableViewSchema, TableViewState } from './types'
 
 const STORAGE_PREFIX = 'merkur.tableView.draft.'
 
-export type TableViewMode = 'default' | 'draft'
+export type TableViewMode = 'default' | 'draft' | `preset-${number}`
 
 function storageKey(table: string): string {
   return `${STORAGE_PREFIX}${table}`
@@ -76,6 +77,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
   const [applied, setApplied] = useState<TableViewState | null>(null)
   const [hasStoredDraft, setHasStoredDraft] = useState(false)
   const [draftRestored, setDraftRestored] = useState(false)
+  const [selectedView, setSelectedView] = useState<TableViewMode>('default')
   const hydratedTable = useRef<string | null>(null)
 
   useEffect(() => {
@@ -84,6 +86,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     setApplied(null)
     setHasStoredDraft(false)
     setDraftRestored(false)
+    setSelectedView('default')
   }, [table])
 
   useEffect(() => {
@@ -97,6 +100,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     setApplied(cloneViewState(base))
     setHasStoredDraft(Boolean(stored))
     setDraftRestored(Boolean(stored))
+    setSelectedView(stored ? 'draft' : 'default')
     hydratedTable.current = table
   }, [schemaReady, schema, table])
 
@@ -153,6 +157,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     setDraft(next)
     setApplied(cloneViewState(next))
     setDraftRestored(false)
+    setSelectedView('default')
   }, [schema])
 
   /** Switch View → Draft: restore the last saved draft for this table. */
@@ -168,6 +173,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     setApplied(cloneViewState(stored))
     setHasStoredDraft(true)
     setDraftRestored(true)
+    setSelectedView('draft')
   }, [schema, table])
 
   /** Reset button: clear storage and return to defaults. */
@@ -182,14 +188,39 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     clearStoredDraft(table)
     setHasStoredDraft(false)
     setDraftRestored(false)
+    setSelectedView('default')
   }, [schema, table])
 
   const dismissDraftRestored = useCallback(() => {
     setDraftRestored(false)
   }, [])
 
+  const applyPreset = useCallback(
+    (presetId: number) => {
+      if (!schema) {
+        return
+      }
+      const preset = schema.viewPresets.find((item) => item.id === presetId)
+      if (!preset) {
+        return
+      }
+      const next = stateFromPreset(preset.parameters, schema)
+      setDraft(cloneViewState(next))
+      setApplied(cloneViewState(next))
+      setSelectedView(`preset-${presetId}`)
+      setDraftRestored(false)
+    },
+    [schema],
+  )
+
   const isDefaultDraft = schema && draft ? isDefaultView(draft, schema) : true
-  const viewMode: TableViewMode = isDefaultDraft ? 'default' : 'draft'
+  const viewMode: TableViewMode = selectedView.startsWith('preset-')
+    ? selectedView
+    : isDefaultDraft
+      ? 'default'
+      : selectedView === 'draft'
+        ? 'draft'
+        : 'draft'
   const hasUnsavedDraft = Boolean(draft && applied && !viewStatesEqual(draft, applied))
 
   return {
@@ -199,6 +230,7 @@ export function useTableView(table: string, schema: TableViewSchema | null) {
     apply,
     useDefaultView,
     useStoredDraft,
+    applyPreset,
     resetToDefault,
     isDefaultDraft,
     hasStoredDraft,

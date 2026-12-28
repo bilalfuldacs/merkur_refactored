@@ -258,6 +258,8 @@ class Version extends Model
             'gamesFrom.concept.studio',
             'gameReusesFrom.originalGame.concept.studio',
             'features' => fn ($query) => $query->orderBy('name'),
+            'focusGroups' => fn ($query) => $query->orderByDesc('start_date')->with('jurisdiction'),
+            'installations' => fn ($query) => $query->orderByDesc('first_install_date')->with(['jurisdiction', 'venue']),
             'builds' => function ($query): void {
                 $query->orderByDesc('name')->with([
                     'jurisdiction',

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ConfigTable;
+use App\Models\Jurisdiction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -30,6 +31,10 @@ class GlobalSearchService
                 'limit' => $limitPerCategory,
                 'categories' => [],
             ];
+        }
+
+        if (preg_match('/\A#m([A-Za-z]{2})\z/', $query, $isoMatch) === 1) {
+            return $this->jurisdictionByIso($user, strtoupper($isoMatch[1]), $limitPerCategory, $started);
         }
 
         $onlyId = preg_match('/\A#(\d+)\z/', $query, $matches) === 1 ? (int) $matches[1] : null;
@@ -216,6 +221,40 @@ class GlobalSearchService
         return [
             'table' => $matches[2],
             'column' => $matches[3],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function jurisdictionByIso(User $user, string $iso, int $limit, float $started): array
+    {
+        unset($user);
+        $row = Jurisdiction::query()->where('iso3166', $iso)->first(['ID', 'name', 'name_english', 'iso3166']);
+        $items = [];
+        if ($row !== null) {
+            $items[] = [
+                'id' => (int) $row->ID,
+                'title' => (string) ($row->name_english ?: $row->name ?: $iso),
+                'subtitle' => $iso,
+            ];
+        }
+
+        return [
+            'query' => '#m'.$iso,
+            'total' => count($items),
+            'elapsed' => round(microtime(true) - $started, 2),
+            'limit' => $limit,
+            'categories' => $items === [] ? [] : [[
+                'table' => 'jurisdictions',
+                'title' => 'People & Markets',
+                'color' => '#009FE3',
+                'icon' => null,
+                'count' => count($items),
+                'capped' => false,
+                'query' => '#m'.$iso,
+                'items' => $items,
+            ]],
         ];
     }
 

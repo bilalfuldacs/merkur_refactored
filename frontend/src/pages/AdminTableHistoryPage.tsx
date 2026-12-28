@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { getAdminTableHistory } from '@/api'
+import { ensureAdminTableHistory, getAdminTableHistory } from '@/api'
 import type { AdminTableHistoryRow } from '@/api'
 import { useAuth } from '@/auth'
 import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/layout'
@@ -104,7 +104,7 @@ export default function AdminTableHistoryPage() {
         ) : (
           <>
             <Box sx={{ display: 'flex', gap: 1, mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()}>
+              <AppButton variant="outlined" color="inherit" data-cy="history-refresh" onClick={() => void load()}>
                 Refresh
               </AppButton>
               {tables ? (
@@ -124,7 +124,7 @@ export default function AdminTableHistoryPage() {
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(160px, 1.6fr) 100px 120px',
+                  gridTemplateColumns: 'minmax(160px, 1.6fr) 70px 90px 80px 80px 90px',
                   gap: 1,
                   px: 2,
                   py: 1,
@@ -138,6 +138,9 @@ export default function AdminTableHistoryPage() {
                 <Box>Table</Box>
                 <Box>Flag</Box>
                 <Box>History DB</Box>
+                <Box>Triggers</Box>
+                <Box>Schema</Box>
+                <Box>Ensure</Box>
               </Box>
               {tables === null ? (
                 <Typography sx={{ p: 2, color: 'text.secondary' }}>Loading…</Typography>
@@ -149,7 +152,7 @@ export default function AdminTableHistoryPage() {
                     key={row.table}
                     sx={{
                       display: 'grid',
-                      gridTemplateColumns: 'minmax(160px, 1.6fr) 100px 120px',
+                      gridTemplateColumns: 'minmax(160px, 1.6fr) 70px 90px 80px 80px 90px',
                       gap: 1,
                       px: 2,
                       py: 1,
@@ -167,6 +170,28 @@ export default function AdminTableHistoryPage() {
                     </Box>
                     <Box>{row.has_history ? 'yes' : 'no'}</Box>
                     <Box>{row.history_table_exists ? 'present' : 'missing'}</Box>
+                    <Box>{row.triggers_present ? 'yes' : 'no'}</Box>
+                    <Box>{row.schema_ok ? 'ok' : 'mismatch'}</Box>
+                    <Box>
+                      <AppButton
+                        size="small"
+                        variant="outlined"
+                        onClick={() => {
+                          void ensureAdminTableHistory(row.table)
+                            .then((payload) => {
+                              setTables(payload.tables)
+                              setError(false)
+                              setMessage(`History ensured for ${row.table}.`)
+                            })
+                            .catch(() => {
+                              setError(true)
+                              setMessage(`Could not ensure history for ${row.table}.`)
+                            })
+                        }}
+                      >
+                        Create
+                      </AppButton>
+                    </Box>
                   </Box>
                 ))
               )}

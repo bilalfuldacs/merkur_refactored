@@ -6,6 +6,7 @@ import hubLogo from '@/assets/brand/strategic-intelligence-hub-light.svg'
 import { BrandWordmark, MerkurLogo } from '@/components/brand'
 import { AuthShell } from '@/components/layout'
 import { useI18n } from '@/i18n'
+import { APP_PATHS, useAppPath } from '@/routing'
 import { LoginForm } from './LoginForm'
 
 function MadeWithLove() {
@@ -39,6 +40,7 @@ function MadeWithLove() {
 
 export default function LoginPage() {
   const { t } = useI18n()
+  const { navigate } = useAppPath()
 
   return (
     <AuthShell hideFooter>
@@ -85,6 +87,15 @@ export default function LoginPage() {
 
           <Box sx={{ order: { xs: 2, md: 2 }, maxWidth: 440, mx: 'auto', width: '100%' }}>
             <LoginForm />
+            <Box
+              component="button"
+              type="button"
+              data-cy="login-public-feedback"
+              onClick={() => navigate(APP_PATHS.publicFeedback)}
+              sx={{ display: 'block', mt: 1.5, mx: 'auto', border: 0, p: 0, bgcolor: 'transparent', color: 'info.main', cursor: 'pointer', font: 'inherit' }}
+            >
+              Send feedback without signing in
+            </Box>
           </Box>
         </Box>
 

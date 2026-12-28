@@ -235,6 +235,7 @@ export default function LatestChangesPage() {
       <Typography sx={{ fontSize: { xs: 16, md: 18 }, mb: 0 }}>
         See{' '}
         <AppTextField
+          dataCy="latest-changes-count"
           select
           fullWidth={false}
           value={String(count)}

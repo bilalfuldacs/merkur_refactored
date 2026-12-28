@@ -44,6 +44,8 @@ export type CommunityPost = {
   editor: CommunityPerson | null
   comments?: CommunityComment[]
   imagePreview?: string | null
+  image_url?: string | null
+  parent_ID?: number | null
 }
 
 export type CommunityFeedView = 'timeline' | 'bookmarks' | 'mentions' | 'item'
@@ -81,11 +83,14 @@ export function getCommunityPosts(query: {
   per_page?: number
   table?: string
   item_ID?: number
+  thread?: number
 }): Promise<Paginated<CommunityPost>> {
   const params = new URLSearchParams()
   params.set('per_page', String(query.per_page ?? 20))
   params.set('page', String(query.page ?? 1))
-  if (query.view === 'item' && query.table && query.item_ID) {
+  if (query.thread && query.thread > 0) {
+    params.set('thread', String(query.thread))
+  } else if (query.view === 'item' && query.table && query.item_ID) {
     params.set('view', 'item')
     params.set('table', query.table)
     params.set('item_ID', String(query.item_ID))
@@ -102,11 +107,25 @@ export async function getCommunityPost(id: number): Promise<CommunityPost> {
 
 export async function createCommunityPost(
   note: string,
-  context?: { table: string; item_ID: number },
+  context?: { table?: string; item_ID?: number; parent_ID?: number; image?: File | null },
 ): Promise<CommunityPost> {
+  const form = new FormData()
+  form.append('note', note)
+  if (context?.table) {
+    form.append('table', context.table)
+  }
+  if (context?.item_ID) {
+    form.append('item_ID', String(context.item_ID))
+  }
+  if (context?.parent_ID) {
+    form.append('parent_ID', String(context.parent_ID))
+  }
+  if (context?.image) {
+    form.append('image', context.image)
+  }
   const payload = await apiRequest<Wrapped<CommunityPost>>('/community-posts', {
     method: 'POST',
-    body: { note, ...(context ?? {}) },
+    body: form,
   })
   return unwrapResource(payload)
 }

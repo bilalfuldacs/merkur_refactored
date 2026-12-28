@@ -1,7 +1,7 @@
 export { ApiError, apiFile, apiRequest, downloadApiFile, downloadApiFilePost, isNetworkError, openApiPdf, subscribeLoading } from './client'
 export { changeMyPassword, checkPasswordResetToken, completePasswordReset, deleteMyAvatar, getMe, getMyProfile, login, logout, requestPasswordReset, updateMyPreferences, uploadMyAvatar } from './auth'
 export { getTableView } from './tableView'
-export { getTableRows, getTableRow, createTableRow, updateTableRow, deleteTableRow, getTableLookups, getTableRowHistory, exportTable } from './tableRows'
+export { getTableRows, getTableRow, createTableRow, updateTableRow, deleteTableRow, precheckDeleteTableRow, getTableLookups, getTableRowHistory, exportTable } from './tableRows'
 export { downloadTableAsset, getTableRowAssets, modifyTableAsset, uploadTableAsset, viewTableAsset } from './tableAssets'
 export type { TableAssetClass, TableAssetFile, TableAssetFolder, TableAssetMoodBoard, TableAssetUploader, TableAssetsPayload } from './tableAssets'
 export { emptyMatrix, getMatrixTemplate, parseMatrixValue, summarizeMatrix } from './matrixTemplate'
@@ -15,6 +15,7 @@ export type {
   TableHistoryChange,
   TableHistoryEditor,
   TableHistoryRevision,
+  DeleteReference,
 } from './tableRows'
 export type {
   AuthRole,
@@ -217,6 +218,7 @@ export type {
 } from './community'
 export {
   createFeedback,
+  createPublicFeedback,
   feedbackScreenshotPath,
   getAdminFeedback,
   getMyFeedback,
@@ -228,6 +230,11 @@ export {
   downloadFeedbackExport,
   getAdminAttachmentsTrash,
   getAdminTableHistory,
+  ensureAdminTableHistory,
+  getAdminBasicStats,
+  getAdminActiveUsers,
+  getAdminReferencingConstraints,
+  findAdminAttachments,
   getAdminUserActivity,
   purgeAdminAttachmentsTrash,
 } from './admin'

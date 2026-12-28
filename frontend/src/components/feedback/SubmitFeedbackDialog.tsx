@@ -135,7 +135,7 @@ export function SubmitFeedbackDialog({
   }
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm" data-cy="feedback-dialog">
       <Box sx={{ p: { xs: 2.5, md: 3.5 } }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
           <Typography sx={{ fontWeight: 800, fontSize: 22, color: 'secondary.main' }}>{t('feedback.dialogTitle', 'Submit feedback')}</Typography>
@@ -143,6 +143,7 @@ export function SubmitFeedbackDialog({
             variant="text"
             color="inherit"
             size="small"
+            data-cy="feedback-cancel"
             startIcon={<CloseOutlinedIcon />}
             onClick={onClose}
             disabled={saving}
@@ -252,6 +253,7 @@ export function SubmitFeedbackDialog({
             <Typography sx={{ fontWeight: 800, fontSize: 20, color: 'secondary.main', mb: 0.5 }}>{titleCopy.heading}</Typography>
             <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 2.5 }}>{titleCopy.hint}</Typography>
             <AppTextField
+              dataCy="feedback-subject"
               label={t('feedback.shortTitle', 'Short title')}
               value={draft.subject}
               onChange={(event) => setDraft((current) => ({ ...current, subject: event.target.value }))}
@@ -391,18 +393,18 @@ export function SubmitFeedbackDialog({
 
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 3, gap: 1 }}>
           {step > 0 ? (
-            <AppButton variant="text" color="inherit" startIcon={<ArrowBackOutlinedIcon />} onClick={() => setStep((current) => current - 1)} disabled={saving}>
+            <AppButton variant="text" color="inherit" data-cy="feedback-back" startIcon={<ArrowBackOutlinedIcon />} onClick={() => setStep((current) => current - 1)} disabled={saving}>
               {t('feedback.back', 'Back')}
             </AppButton>
           ) : (
             <span />
           )}
           {step < STEPS.length - 1 ? (
-            <AppButton color="secondary" endIcon={<ArrowForwardOutlinedIcon />} onClick={goNext}>
+            <AppButton color="secondary" data-cy="feedback-continue" endIcon={<ArrowForwardOutlinedIcon />} onClick={goNext}>
               {t('feedback.continue', 'Continue')}
             </AppButton>
           ) : (
-            <AppButton color="secondary" startIcon={<SendOutlinedIcon />} onClick={() => void submit()} disabled={saving}>
+            <AppButton color="secondary" data-cy="feedback-submit" startIcon={<SendOutlinedIcon />} onClick={() => void submit()} disabled={saving}>
               {saving ? t('feedback.submitting', 'Submitting…') : t('feedback.submit', 'Submit feedback')}
             </AppButton>
           )}

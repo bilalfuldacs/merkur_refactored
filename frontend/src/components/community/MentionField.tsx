@@ -69,8 +69,9 @@ export const MentionField = forwardRef<MentionFieldHandle, {
   minRows?: number
   size?: 'small' | 'medium'
   onSubmit?: () => void
+  dataCy?: string
 }>(function MentionField(
-  { people, decolorize, value, onChange, maxLength, placeholder, minRows, size, onSubmit },
+  { people, decolorize, value, onChange, maxLength, placeholder, minRows, size, onSubmit, dataCy },
   ref,
 ) {
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null)
@@ -155,6 +156,7 @@ export const MentionField = forwardRef<MentionFieldHandle, {
   return (
     <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
       <AppTextField
+        dataCy={dataCy}
         value={value}
         size={size}
         placeholder={placeholder}

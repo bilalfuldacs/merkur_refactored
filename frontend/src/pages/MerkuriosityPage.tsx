@@ -176,6 +176,7 @@ export default function MerkuriosityPage() {
             size="small"
             variant="outlined"
             color="inherit"
+            data-cy="merkuriosity-manage-words"
             sx={{ mb: 1.5 }}
             onClick={() => navigate(APP_PATHS.merkuriosityWords)}
           >

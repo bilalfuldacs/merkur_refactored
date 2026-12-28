@@ -16,7 +16,9 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\File;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CommunityPostController extends Controller
 {
@@ -27,6 +29,24 @@ class CommunityPostController extends Controller
         $perPage = max(1, min($request->integer('per_page', 25), 100));
         $userId = $request->user()->ID;
         $view = $request->string('view')->toString() ?: 'timeline';
+
+        $thread = $request->integer('thread');
+        if ($thread < 1) {
+            $thread = $request->integer('ID');
+        }
+        if ($thread > 0) {
+            $query = DynamicPost::query()
+                ->where(function ($inner) use ($thread): void {
+                    $inner->where('ID', $thread)->orWhere('parent_ID', $thread);
+                })
+                ->with('editor')
+                ->orderBy('ID');
+            $this->withViewerFlags($query, $userId);
+
+            return CommunityPostResource::collection(
+                $query->paginate($perPage)->withQueryString()
+            );
+        }
 
         $query = DynamicPost::query()
             ->whereNull('parent_ID')
@@ -90,11 +110,32 @@ class CommunityPostController extends Controller
 
         $post = new DynamicPost($request->safe()->only(['note', 'table', 'item_ID']));
         $post->mod_by = $request->user()->ID;
+        $parentId = $request->integer('parent_ID');
+        if ($parentId > 0) {
+            $parent = DynamicPost::query()->find($parentId);
+            if ($parent === null) {
+                return response()->json(['message' => 'The conversation could not be found.'], 404);
+            }
+            $post->parent_ID = $parent->parent_ID ?: $parent->ID;
+        }
         $post->save();
+        $this->storePreview($post, $request->file('image'));
 
         return (new CommunityPostResource($this->loadRelations($post, $request->user()->ID)))
             ->response()
             ->setStatusCode(201);
+    }
+
+    public function preview(DynamicPost $dynamicPost): BinaryFileResponse|JsonResponse
+    {
+        $path = $this->previewPath($dynamicPost->ID);
+        if ($path === null) {
+            return response()->json(['message' => 'Preview not found.'], 404);
+        }
+
+        return response()->file($path, [
+            'Content-Disposition' => 'inline; filename="preview.jpg"',
+        ]);
     }
 
     public function show(Request $request, DynamicPost $dynamicPost): CommunityPostResource
@@ -179,6 +220,52 @@ class CommunityPostController extends Controller
             'dislikes as my_dislike' => fn ($q) => $q->where('mod_by', $userId)->where('active', true),
             'bookmarks as my_bookmark' => fn ($q) => $q->where('mod_by', $userId)->where('active', true),
         ]);
+    }
+
+    private function storePreview(DynamicPost $post, mixed $file): void
+    {
+        if (! $file instanceof \Illuminate\Http\UploadedFile) {
+            return;
+        }
+
+        $directory = storage_path('app/private/community/'.$post->ID);
+        File::ensureDirectoryExists($directory);
+        $target = $directory.'/preview.jpg';
+        $raw = @file_get_contents($file->getRealPath());
+        if (is_string($raw) && function_exists('imagecreatefromstring')) {
+            $image = @imagecreatefromstring($raw);
+            if ($image !== false) {
+                imagejpeg($image, $target, 80);
+                imagedestroy($image);
+
+                return;
+            }
+        }
+        $file->move($directory, 'preview.jpg');
+    }
+
+    public static function previewPath(int $postId): ?string
+    {
+        $local = storage_path('app/private/community/'.$postId.'/preview.jpg');
+        if (is_file($local)) {
+            return $local;
+        }
+
+        $legacy = config('merkur.assets_path');
+        if (! is_string($legacy) || $legacy === '') {
+            return null;
+        }
+        $directory = rtrim($legacy, '/\\').'/community/'.$postId;
+        if (! is_dir($directory)) {
+            return null;
+        }
+        foreach (glob($directory.'/*Preview*.jpg') ?: [] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     private function loadRelations(DynamicPost $dynamicPost, int $userId): DynamicPost

@@ -35,6 +35,8 @@ type TableViewSchemaResponse = {
   collapse_item: string | null
   primary_column_count: number
   page_size_options: number[]
+  has_section_metadata?: boolean
+  view_presets?: Array<{ id: number; name: string; parameters: string }>
   defaults: {
     sort_by: string
     sort_dir: SortDirection
@@ -62,6 +64,12 @@ type TableViewSchemaResponse = {
     help: string | null
     placeholder: string | null
     tag_mapping?: TableTagMappingResponse | null
+    section_title?: string | null
+    section_id?: string | null
+    hidden_mutable?: boolean
+    no_print?: boolean
+    geo_link?: boolean
+    relation_filter?: string | null
   }>
 }
 
@@ -110,6 +118,12 @@ function mapColumn(column: TableViewSchemaResponse['columns'][number]): TableCol
     help: column.help,
     placeholder: column.placeholder,
     tagMapping: mapTagMapping(column.tag_mapping),
+    sectionTitle: column.section_title ?? null,
+    sectionId: column.section_id ?? null,
+    hiddenMutable: Boolean(column.hidden_mutable),
+    noPrint: Boolean(column.no_print),
+    geoLink: Boolean(column.geo_link),
+    relationFilter: column.relation_filter ?? null,
   }
 }
 
@@ -136,5 +150,7 @@ export async function getTableView(table: string): Promise<TableViewSchema> {
     pageSizeOptions: payload.page_size_options,
     defaults: mapState(payload.defaults),
     columns: payload.columns.map(mapColumn),
+    hasSectionMetadata: Boolean(payload.has_section_metadata),
+    viewPresets: payload.view_presets ?? [],
   }
 }

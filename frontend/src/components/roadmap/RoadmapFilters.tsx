@@ -98,6 +98,7 @@ export function RoadmapFilters({
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mb: 1.5 }}>
             {jurisdictionPresets.length > 0 ? (
               <AppTextField
+                dataCy="roadmap-jurisdiction-filter"
                 select
                 size="small"
                 label={t('roadmap.filterJurisdictions', 'Filter by jurisdictions')}
@@ -118,6 +119,7 @@ export function RoadmapFilters({
               </AppTextField>
             ) : null}
             <AppTextField
+              dataCy="roadmap-platform-filter"
               select
               size="small"
               label={t('roadmap.platform', 'Platform')}
@@ -183,6 +185,7 @@ export function RoadmapFilters({
         <>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr auto' }, gap: 1.5, mb: 1.5 }}>
             <AppTextField
+              dataCy="roadmap-sort"
               select
               size="small"
               label={t('roadmap.sortBy', 'Sort by')}
@@ -214,6 +217,7 @@ export function RoadmapFilters({
             </ToggleButtonGroup>
           </Box>
           <AppTextField
+            dataCy="roadmap-search"
             size="small"
             label={t('roadmap.search', 'Search')}
             placeholder={t('search.roadmap', 'Name, studio, USP, theme, …')}

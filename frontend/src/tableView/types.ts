@@ -14,6 +14,7 @@ export type TableColumnKind =
   | 'status_indicator'
   | 'enum'
   | 'tags'
+  | 'date'
 
 export type TableTagMapping = {
   mappingTable: string
@@ -41,6 +42,12 @@ export type TableColumn = {
   help: string | null
   placeholder: string | null
   tagMapping: TableTagMapping | null
+  sectionTitle: string | null
+  sectionId: string | null
+  hiddenMutable: boolean
+  noPrint: boolean
+  geoLink: boolean
+  relationFilter: string | null
 }
 
 export type TableViewState = {
@@ -73,6 +80,8 @@ export type TableViewSchema = {
   pageSizeOptions: number[]
   defaults: TableViewState
   columns: TableColumn[]
+  hasSectionMetadata: boolean
+  viewPresets: Array<{ id: number; name: string; parameters: string }>
 }
 
 export type TableListQuery = {

@@ -97,7 +97,7 @@ export default function AdminUserActivityPage() {
                 <MenuItem value="last_login">Last login</MenuItem>
                 <MenuItem value="logins"># of logins</MenuItem>
               </TextField>
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()}>
+              <AppButton variant="outlined" color="inherit" data-cy="activity-refresh" onClick={() => void load()}>
                 Refresh
               </AppButton>
             </Box>

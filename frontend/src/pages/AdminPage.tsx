@@ -46,6 +46,10 @@ const LINKS: AdminLink[] = [
   { id: 'trash', label: 'Attachment trash', description: 'Find and permanently purge soft-deleted assets.', path: APP_PATHS.adminAttachmentsTrash },
   { id: 'activity', label: 'User activity', description: 'Login counts and last login timestamps.', path: APP_PATHS.adminUserActivity },
   { id: 'history', label: 'Table history', description: 'Status of edit-history tables and enable command.', path: APP_PATHS.adminTableHistory },
+  { id: 'stats', label: 'Basic Stats', description: 'Login counts for the last two 4-week periods.', path: APP_PATHS.adminBasicStats },
+  { id: 'constraints', label: 'Referencing Constraints', description: 'See which records still point at a table row.', path: APP_PATHS.adminConstraints },
+  { id: 'activeUsers', label: 'Active Users', description: 'Usernames of currently active accounts.', path: APP_PATHS.adminActiveUsers },
+  { id: 'findAttachment', label: 'Find Attachment', description: 'Search stored asset files by name.', path: APP_PATHS.adminFindAttachment },
   { id: 'scout', label: 'Scout Events', description: 'Manage scouting events and competitor lists.', path: APP_PATHS.scoutEvents },
 ]
 
@@ -96,11 +100,15 @@ export default function AdminPage() {
                 trash: ['pages.attachmentTrash', 'copy.trashLink'],
                 activity: ['pages.userActivity', 'copy.activityLink'],
                 history: ['pages.tableHistory', 'copy.historyLink'],
+                stats: ['pages.basicStats', 'copy.statsLink'],
+                constraints: ['pages.constraints', 'copy.constraintsLink'],
+                activeUsers: ['pages.activeUsers', 'copy.activeUsersLink'],
+                findAttachment: ['pages.findAttachment', 'copy.findAttachmentLink'],
                 scout: ['nav.scoutEvents', 'copy.scoutEventsLink'],
               }
               const [labelKey, hintKey] = text[item.id]
               return (
-                <Box key={item.id} component="button" type="button" onClick={() => navigate(item.path)} sx={linkCardSx}>
+                <Box key={item.id} component="button" type="button" data-cy={`admin-link-${item.id}`} onClick={() => navigate(item.path)} sx={linkCardSx}>
                   <Typography sx={{ fontWeight: 800, fontSize: 16 }}>{t(labelKey, item.label)}</Typography>
                   <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t(hintKey, item.description)}</Typography>
                 </Box>

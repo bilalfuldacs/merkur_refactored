@@ -18,6 +18,7 @@ export function ReportCatalogCard({
     <Box
       component="button"
       type="button"
+      data-cy={`report-card-${item.name}`}
       onClick={() => onOpen(item)}
       sx={{
         height: '100%',

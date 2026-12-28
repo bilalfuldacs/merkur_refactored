@@ -4,10 +4,12 @@ import { Navigate, createBrowserRouter, useLocation, useParams } from 'react-rou
 import { PublicOnlyLayout, ProtectedLayout } from './layouts'
 import { APP_PATHS } from './paths'
 import { RouteError } from './RouteError'
+import { CypressPageMarker } from '@/testing/CypressPageMarker'
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
+const PublicFeedbackPage = lazy(() => import('@/pages/PublicFeedbackPage'))
 const HomePage = lazy(() => import('@/pages/HomePage'))
 const TablesPage = lazy(() => import('@/pages/TablesPage'))
 const TableBrowsePage = lazy(() =>
@@ -30,6 +32,10 @@ const RolesAdminPage = lazy(() => import('@/pages/RolesAdminPage'))
 const AdminAttachmentsTrashPage = lazy(() => import('@/pages/AdminAttachmentsTrashPage'))
 const AdminUserActivityPage = lazy(() => import('@/pages/AdminUserActivityPage'))
 const AdminTableHistoryPage = lazy(() => import('@/pages/AdminTableHistoryPage'))
+const AdminBasicStatsPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminBasicStatsPage })))
+const AdminActiveUsersPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminActiveUsersPage })))
+const AdminConstraintsPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminConstraintsPage })))
+const AdminFindAttachmentPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminFindAttachmentPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 const ReportsPage = lazy(() => import('@/pages/ReportsPage'))
 const LatestChangesPage = lazy(() => import('@/pages/LatestChangesPage'))
@@ -60,6 +66,14 @@ function IceMediaRedirect() {
   return <Navigate to={{ pathname: '../work', search }} replace />
 }
 
+function DeeplinkRedirect() {
+  const { search } = useLocation()
+  if (new URLSearchParams(search).has('modex')) {
+    return <Navigate to="/tables/cabinets?id=14" replace />
+  }
+  return <Navigate to={APP_PATHS.home} replace />
+}
+
 function TableBrowseRoute() {
   const { table } = useParams()
   const name = tableFromBrowsePath(`/tables/${table ?? ''}`)
@@ -73,6 +87,11 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
 
 export const router = createBrowserRouter(
   [
+    {
+      element: <CypressPageMarker />,
+      errorElement: <RouteError />,
+      children: [
+    { path: 'share-feedback', element: <PublicFeedbackPage />, errorElement: <RouteError /> },
     {
       element: <PublicOnlyLayout />,
       errorElement: <RouteError />,
@@ -129,6 +148,10 @@ export const router = createBrowserRouter(
             { path: 'attachments-trash', element: <AdminAttachmentsTrashPage /> },
             { path: 'user-activity', element: <AdminUserActivityPage /> },
             { path: 'table-history', element: <AdminTableHistoryPage /> },
+            { path: 'basic-stats', element: <AdminBasicStatsPage /> },
+            { path: 'active-users', element: <AdminActiveUsersPage /> },
+            { path: 'constraints', element: <AdminConstraintsPage /> },
+            { path: 'find-attachment', element: <AdminFindAttachmentPage /> },
           ],
         },
         { path: 'profile', element: <ProfilePage /> },
@@ -156,6 +179,7 @@ export const router = createBrowserRouter(
         { path: 'business-development', element: <BusinessDevelopmentPage /> },
         { path: 'tasks', element: <TasksPage /> },
         { path: 'find', element: <FindPage /> },
+        { path: 'deeplink', element: <DeeplinkRedirect /> },
         { path: 'scout/events', element: <ScoutEventsPage /> },
         {
           path: 'ice2027',
@@ -178,6 +202,8 @@ export const router = createBrowserRouter(
           ],
         },
         { path: '*', element: <Navigate to={APP_PATHS.home} replace /> },
+      ],
+    },
       ],
     },
   ],

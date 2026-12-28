@@ -1,4 +1,9 @@
 import { apiFile, apiRequest } from './client'
+import type { LookupsPayload } from '@/fieldTrials/types'
+
+export function getFieldTrialLookups() {
+  return apiRequest<LookupsPayload>('/field-trials/lookups')
+}
 
 export type FieldTrialWeek = {
   year: number

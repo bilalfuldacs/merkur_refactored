@@ -3,6 +3,7 @@ import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined
 import StarIcon from '@mui/icons-material/Star'
 import Box from '@mui/material/Box'
 import type { PeopleMarketsMarket } from '@/api'
+import { niceAgo } from './format'
 
 export function MarketLabel({
   market,
@@ -90,7 +91,7 @@ export function MarketLabel({
               }}
             >
               <CalendarMonthOutlinedIcon sx={{ fontSize: 13 }} aria-hidden />
-              {market.market_updated_at}
+              {niceAgo(market.market_updated_at)}
             </Box>
           ) : null}
         </Box>

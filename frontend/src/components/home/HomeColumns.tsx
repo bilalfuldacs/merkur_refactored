@@ -287,6 +287,7 @@ export function HomeColumns() {
           <UserAvatar user={user} decolorize={decolorize} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <AppTextField
+              dataCy="home-composer"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t('home.composer', 'What’s on your mind?')}
@@ -299,6 +300,7 @@ export function HomeColumns() {
                 type="submit"
                 size="medium"
                 color="info"
+                data-cy="home-post"
                 disabled={draft.trim() === '' || posting}
                 startIcon={<SendOutlinedIcon />}
               >

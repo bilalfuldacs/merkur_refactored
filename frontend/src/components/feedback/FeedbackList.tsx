@@ -52,13 +52,14 @@ export function FeedbackList({
         }}
       >
         <AppTextField
+          dataCy="feedback-search"
           size="small"
           label={t('feedback.searchLabel', 'Search')}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={t('search.feedback', 'Search title or description')}
         />
-        <AppTextField select size="small" label={t('feedback.status', 'Status')} value={status} onChange={(event) => onStatusChange(event.target.value)}>
+        <AppTextField dataCy="feedback-status" select size="small" label={t('feedback.status', 'Status')} value={status} onChange={(event) => onStatusChange(event.target.value)}>
           <MenuItem value="">{t('feedback.allStatuses', 'All statuses')}</MenuItem>
           {statuses.map((key) => (
             <MenuItem key={key} value={key}>
@@ -67,6 +68,7 @@ export function FeedbackList({
           ))}
         </AppTextField>
         <AppTextField
+          dataCy="feedback-from"
           size="small"
           type="date"
           label={t('feedback.from', 'From')}
@@ -75,6 +77,7 @@ export function FeedbackList({
           slotProps={{ inputLabel: { shrink: true } }}
         />
         <AppTextField
+          dataCy="feedback-to"
           size="small"
           type="date"
           label={t('feedback.to', 'To')}

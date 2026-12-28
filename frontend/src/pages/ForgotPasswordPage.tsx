@@ -109,6 +109,7 @@ export default function ForgotPasswordPage() {
                     </Alert>
                   ) : null}
                   <AppTextField
+                    dataCy="forgot-email"
                     type="email"
                     name="email"
                     autoComplete="email"
@@ -124,10 +125,10 @@ export default function ForgotPasswordPage() {
                     startIcon={<MailOutlinedIcon fontSize="small" />}
                     slotProps={{ htmlInput: { maxLength: 50 } }}
                   />
-                  <AppButton type="submit" fullWidth loading={isSubmitting} endIcon={<ArrowForwardIcon />}>
+                  <AppButton type="submit" data-cy="forgot-submit" fullWidth loading={isSubmitting} endIcon={<ArrowForwardIcon />}>
                     {t('forgot.submit', 'Send reset link')}
                   </AppButton>
-                  <AppButton variant="text" startIcon={<ArrowBackIcon />} onClick={() => navigate(APP_PATHS.home)}>
+                  <AppButton variant="text" data-cy="forgot-back" startIcon={<ArrowBackIcon />} onClick={() => navigate(APP_PATHS.home)}>
                     {t('forgot.back', 'Back to sign in')}
                   </AppButton>
                 </Stack>

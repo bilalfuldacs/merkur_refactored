@@ -42,9 +42,10 @@ export function TableFilterCard({
   isDefaultDraft?: boolean
 }) {
   const { t } = useI18n()
-  const primaryColumns = schema.columns.slice(0, schema.primaryColumnCount)
-  const extraColumns = schema.columns.slice(schema.primaryColumnCount)
-  const allKeys = schema.columns.map((column) => column.key)
+  const browseColumns = schema.columns.filter((column) => !column.hiddenMutable)
+  const primaryColumns = browseColumns.slice(0, schema.primaryColumnCount)
+  const extraColumns = browseColumns.slice(schema.primaryColumnCount)
+  const allKeys = browseColumns.map((column) => column.key)
   const allSelected = allKeys.length > 0 && allKeys.every((key) => draft.visibleColumns.includes(key))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -80,7 +81,7 @@ export function TableFilterCard({
         label={t('common.sortBy', 'Sort by')}
         value={draft.sortBy}
         direction={draft.sortDir}
-        columns={schema.columns}
+        columns={browseColumns}
         includeBlank={false}
         onValueChange={(sortBy) => onDraftChange({ sortBy })}
         onDirectionChange={(sortDir) => onDraftChange({ sortDir })}
@@ -90,7 +91,7 @@ export function TableFilterCard({
         label={t('common.sortThen', '… and then by')}
         value={draft.sortBy2}
         direction={draft.sortDir2}
-        columns={schema.columns}
+        columns={browseColumns}
         includeBlank
         onValueChange={(sortBy2) => onDraftChange({ sortBy2 })}
         onDirectionChange={(sortDir2) => onDraftChange({ sortDir2 })}
@@ -99,6 +100,7 @@ export function TableFilterCard({
         <FormControl size="small" sx={{ flex: 1, bgcolor: 'background.paper' }}>
           <InputLabel id={`${schema.table}-page-size-label`}>{t('common.perPage', 'Items per page')}</InputLabel>
           <Select
+            data-cy="table-page-size"
             labelId={`${schema.table}-page-size-label`}
             label={t('common.perPage', 'Items per page')}
             value={draft.perPage}
@@ -159,6 +161,7 @@ export function TableFilterCard({
             color="inherit"
             fullWidth
             startIcon={<KeyboardDoubleArrowDownIcon />}
+            data-cy="table-more-attributes"
             onClick={() => onShowMoreChange(!showMore)}
             sx={{ mb: 1.25 }}
           >
@@ -175,6 +178,7 @@ export function TableFilterCard({
             color="inherit"
             disabled={isDefaultDraft}
             startIcon={<RestartAltOutlinedIcon />}
+            data-cy="table-filter-reset"
             onClick={onResetToDefault}
           >
             {t('common.resetFilters', 'Reset')}
@@ -185,6 +189,7 @@ export function TableFilterCard({
           size="medium"
           fullWidth
           startIcon={<CheckCircleOutlineOutlinedIcon />}
+          data-cy="table-filter-apply"
           sx={{ bgcolor: 'grey.700', color: 'common.white', '&:hover': { bgcolor: 'grey.800' } }}
         >
           {t('common.apply', 'Apply')}

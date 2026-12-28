@@ -176,6 +176,16 @@ export default function FeedbackPage() {
   }, [fromDate, items, query, status, toDate])
 
   const empty = (items?.length ?? 0) === 0
+  const stats = useMemo(() => {
+    const list = items ?? []
+    const byStatus: Record<string, number> = {}
+    const byType: Record<string, number> = {}
+    for (const item of list) {
+      byStatus[item.status] = (byStatus[item.status] ?? 0) + 1
+      byType[item.type_label || item.feedback_type] = (byType[item.type_label || item.feedback_type] ?? 0) + 1
+    }
+    return { total: list.length, byStatus, byType }
+  }, [items])
 
   return (
     <PageBackground>
@@ -192,6 +202,27 @@ export default function FeedbackPage() {
             <Box component="span">{t('pages.feedback', 'Feedback')}</Box>
           </Box>
 
+          {items ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+              <Box sx={{ px: 1.5, py: 1, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'common.white' }}>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Total</Typography>
+                <Typography sx={{ fontWeight: 800 }}>{stats.total}</Typography>
+              </Box>
+              {Object.entries(stats.byStatus).map(([statusKey, count]) => (
+                <Box key={statusKey} sx={{ px: 1.5, py: 1, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'common.white' }}>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{statusKey.replace('_', ' ')}</Typography>
+                  <Typography sx={{ fontWeight: 800 }}>{count}</Typography>
+                </Box>
+              ))}
+              {Object.entries(stats.byType).map(([typeKey, count]) => (
+                <Box key={typeKey} sx={{ px: 1.5, py: 1, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'common.white' }}>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{typeKey}</Typography>
+                  <Typography sx={{ fontWeight: 800 }}>{count}</Typography>
+                </Box>
+              ))}
+            </Box>
+          ) : null}
+
           <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 1 }}>
             <Box>
               <Typography
@@ -207,11 +238,11 @@ export default function FeedbackPage() {
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
               {isSuperuser ? (
-                <AppButton size="small" variant="outlined" color="inherit" onClick={() => navigate(APP_PATHS.feedbackAdmin)}>
+                <AppButton size="small" variant="outlined" color="inherit" data-cy="feedback-admin" onClick={() => navigate(APP_PATHS.feedbackAdmin)}>
                   {t('feedback.adminReview', 'Admin review')}
                 </AppButton>
               ) : null}
-              <AppButton size="small" color="secondary" onClick={openSubmit}>
+              <AppButton size="small" color="secondary" data-cy="feedback-new" onClick={openSubmit}>
                 {t('feedback.newFeedback', '+ New feedback')}
               </AppButton>
             </Box>

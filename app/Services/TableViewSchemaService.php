@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ConfigTable;
+use App\Models\ConfigTableViewPreset;
 use App\Models\MatrixTemplate;
 use App\Models\User;
 use App\Support\NiceFieldName;
@@ -47,13 +48,26 @@ class TableViewSchemaService
         $columnKeys = array_column($columns, 'key');
         [$sortBy, $sortDir, $sortBy2, $sortDir2] = $this->defaultOrder((string) $config->default_view_order, $columnKeys);
 
+        $browseKeys = array_values(array_filter(
+            $columnKeys,
+            function (string $key) use ($columns): bool {
+                foreach ($columns as $column) {
+                    if (($column['key'] ?? null) === $key) {
+                        return empty($column['hidden_mutable']);
+                    }
+                }
+
+                return true;
+            },
+        ));
+
         $visible = array_values(array_filter(
             array_map(trim(...), explode(',', (string) $config->default_view_columns)),
-            fn (string $key): bool => in_array($key, $columnKeys, true),
+            fn (string $key): bool => in_array($key, $browseKeys, true),
         ));
 
         if ($visible === []) {
-            $visible = array_slice($columnKeys, 0, 5);
+            $visible = array_slice($browseKeys, 0, 5);
         }
 
         $binding = TableResourceMap::forSource($tableName);
@@ -82,6 +96,8 @@ class TableViewSchemaService
             'collapse_item' => $config->collapse_item,
             'primary_column_count' => self::PRIMARY_COLUMN_COUNT,
             'page_size_options' => TableViewQuery::PAGE_SIZE_OPTIONS,
+            'has_section_metadata' => (bool) $config->has_section_metadata,
+            'view_presets' => $this->viewPresets($config),
             'defaults' => [
                 'sort_by' => $sortBy,
                 'sort_dir' => $sortDir,
@@ -152,6 +168,19 @@ class TableViewSchemaService
                 $placeholder = trim($placeholderMatch[1]);
             }
 
+            $sectionTitle = null;
+            $sectionId = null;
+            if (preg_match('/\{([^}|]+)(?:\|([^}]+))?\}/', $comment, $sectionMatch) === 1) {
+                $sectionTitle = trim($sectionMatch[1]);
+                $sectionId = isset($sectionMatch[2]) ? trim($sectionMatch[2]) : null;
+            }
+
+            $enumOptions = $this->enumOptions((string) ($column['type'] ?? ''));
+            if ($key === 'field_trial_status') {
+                $kind = 'enum';
+                $enumOptions = ['planned', 'intended', 'live', 'stopped'];
+            }
+
             $columns[] = [
                 'key' => $key,
                 'label' => NiceFieldName::label($key, $itemName),
@@ -162,15 +191,21 @@ class TableViewSchemaService
                 'related_table' => $relatedTable,
                 'related_display' => $foreign !== null ? $foreign['column'] : null,
                 'open_related' => $foreign !== null && str_starts_with(ltrim($comment), '@@'),
+                'relation_filter' => $foreign['filter'] ?? null,
                 'sort_join' => $sortJoin,
                 'nullable' => $kind === 'tags' ? false : (bool) ($column['nullable'] ?? false),
                 'disabled' => in_array('disabled', $flags, true),
                 'multiline' => in_array(strtolower((string) ($column['type_name'] ?? '')), ['text', 'longtext', 'mediumtext', 'tinytext'], true),
                 'max_length' => isset($column['length']) && is_numeric($column['length']) ? (int) $column['length'] : null,
-                'enum_options' => $this->enumOptions((string) ($column['type'] ?? '')),
+                'enum_options' => $enumOptions,
                 'help' => $help !== '' ? $help : null,
                 'placeholder' => $placeholder !== '' ? $placeholder : null,
                 'tag_mapping' => $tagMapping,
+                'section_title' => $sectionTitle !== '' ? $sectionTitle : null,
+                'section_id' => $sectionId !== '' ? $sectionId : null,
+                'hidden_mutable' => in_array('hidden-mutable', $flags, true),
+                'no_print' => in_array('no_print', $flags, true),
+                'geo_link' => in_array('geo_link', $flags, true),
             ];
         }
 
@@ -191,7 +226,7 @@ class TableViewSchemaService
     }
 
     /**
-     * @return array{table: string, column: string, sort_column: string|null}|null
+     * @return array{table: string, column: string, sort_column: string|null, filter: string|null}|null
      */
     private function foreignKey(string $comment): ?array
     {
@@ -199,11 +234,41 @@ class TableViewSchemaService
             return null;
         }
 
+        $filter = null;
+        if (preg_match('/#"([^"]+)"/', $comment, $filterMatch) === 1) {
+            $candidate = trim($filterMatch[1]);
+            if (preg_match('/^[A-Za-z0-9_.<>=\'"\\s()]+$/', $candidate) === 1) {
+                $filter = $candidate;
+            }
+        }
+
         return [
             'table' => $matches[2],
             'column' => $matches[3],
             'sort_column' => $matches[4] ?? null,
+            'filter' => $filter,
         ];
+    }
+
+    /**
+     * @return list<array{id: int, name: string, parameters: string}>
+     */
+    private function viewPresets(ConfigTable $config): array
+    {
+        if (! Schema::hasTable('config__table-view-presets')) {
+            return [];
+        }
+
+        return ConfigTableViewPreset::query()
+            ->where('table_ID', $config->ID)
+            ->orderBy('ID')
+            ->get(['ID', 'name', 'parameters'])
+            ->map(fn (ConfigTableViewPreset $preset): array => [
+                'id' => (int) $preset->ID,
+                'name' => (string) $preset->name,
+                'parameters' => (string) $preset->parameters,
+            ])
+            ->all();
     }
 
     /**
@@ -335,6 +400,10 @@ class TableViewSchemaService
 
         if (in_array($typeName, ['int', 'integer', 'bigint', 'smallint', 'mediumint', 'decimal', 'numeric', 'float', 'double', 'real'], true)) {
             return 'number';
+        }
+
+        if (in_array($typeName, ['date', 'datetime', 'timestamp'], true)) {
+            return 'date';
         }
 
         return 'text';

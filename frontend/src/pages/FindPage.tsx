@@ -13,7 +13,7 @@ import { AppFooter, AppHeader, CrumbHome, PageBackground } from '@/components/la
 import { useI18n } from '@/i18n'
 import { AppButton, AppCard, AppTextField } from '@/components/ui'
 import { tableBrowsePath } from '@/config/tablePages'
-import { APP_PATHS, findPath, useAppPath } from '@/routing'
+import { APP_PATHS, findPath, marketReportPath, useAppPath } from '@/routing'
 import { matchQuickLink } from '@/search'
 
 const crumbSx = {
@@ -109,15 +109,16 @@ export default function FindPage() {
           </Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 3 }}>
             <Box>
-              <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', mb: 2 }}>
+              <Box component="form" onSubmit={handleSubmit} data-cy="find-form" sx={{ display: 'flex', mb: 2 }}>
                 <AppTextField
+                  dataCy="find-page-query"
                   autoFocus
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={t('search.findPage', 'Game, Feature, Version, Build, Release, …')}
                   sx={{ flex: 1, '& .MuiOutlinedInput-root': { borderTopRightRadius: 0, borderBottomRightRadius: 0 } }}
                 />
-                <AppButton type="submit" color="info" startIcon={<SearchIcon />} sx={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}>
+                <AppButton type="submit" color="info" data-cy="find-page-submit" startIcon={<SearchIcon />} sx={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}>
                   Find
                 </AppButton>
               </Box>
@@ -136,13 +137,14 @@ export default function FindPage() {
                     {payload.total} result{payload.total === 1 ? '' : 's'} ({payload.elapsed} seconds)
                   </Typography>
                   {payload.categories.map((category) => (
-                    <Box key={category.table} id={category.table} sx={{ mb: 4 }}>
+                    <Box key={category.table} id={category.table} data-cy={`find-category-${category.table}`} sx={{ mb: 4 }}>
                       <Typography sx={{ fontWeight: 800, fontSize: 22, color: category.color, mb: 1 }}>
                         {category.title} ({category.count}
                         {category.capped ? '+' : ''})
                         <AppButton
                           size="small"
                           variant="outlined"
+                          data-cy={`find-browse-${category.table}`}
                           sx={{ ml: 2 }}
                           onClick={() => navigate(`${tableBrowsePath(category.table)}?q=${encodeURIComponent(urlQuery)}`)}
                         >
@@ -153,7 +155,8 @@ export default function FindPage() {
                         {category.items.map((item) => (
                           <ListItemButton
                             key={item.id}
-                            onClick={() => navigate(`${tableBrowsePath(category.table)}?id=${item.id}`)}
+                            data-cy={`find-result-${category.table}-${item.id}`}
+                            onClick={() => navigate(category.table === 'jurisdictions' && /^#m[A-Za-z]{2}$/.test(urlQuery.trim()) ? marketReportPath(item.id) : `${tableBrowsePath(category.table)}?id=${item.id}`)}
                           >
                             <ListItemText
                               primary={item.title}

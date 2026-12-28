@@ -219,6 +219,7 @@ export function LinkedCreateWizard({
       maxWidth="md"
       scroll="paper"
       aria-labelledby="linked-create-title"
+      data-cy="linked-create-dialog"
     >
       <DialogTitle
         id="linked-create-title"
@@ -284,12 +285,12 @@ export function LinkedCreateWizard({
       </DialogContent>
 
       <DialogActions sx={{ px: 3, py: 2, gap: 1, flexWrap: 'wrap' }}>
-        <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={onClose} disabled={busy}>
+        <AppButton type="button" size="medium" variant="outlined" color="inherit" data-cy="linked-create-close" onClick={onClose} disabled={busy}>
           {t('common.close', 'Close')}
         </AppButton>
         <Box sx={{ flex: 1 }} />
         {canSkip ? (
-          <AppButton type="button" size="medium" variant="outlined" color="inherit" onClick={handleSkip} disabled={busy}>
+          <AppButton type="button" size="medium" variant="outlined" color="inherit" data-cy="linked-create-skip" onClick={handleSkip} disabled={busy}>
             {isLast ? t('linkedCreate.skipFinish', 'Skip & finish') : t('linkedCreate.skip', 'Skip')}
           </AppButton>
         ) : null}
@@ -298,6 +299,7 @@ export function LinkedCreateWizard({
           size="medium"
           variant="contained"
           color="secondary"
+          data-cy="linked-create-finish"
           onClick={() => void handleFinish()}
           disabled={busy || loadingSchema || !schema || !stepTable}
           startIcon={<CheckOutlinedIcon />}
@@ -308,6 +310,7 @@ export function LinkedCreateWizard({
           <AppButton
             type="button"
             size="medium"
+            data-cy="linked-create-continue"
             onClick={() => void handleContinue()}
             disabled={busy || loadingSchema || !schema || !stepTable}
             endIcon={<NavigateNextOutlinedIcon />}

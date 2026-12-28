@@ -29,6 +29,7 @@ export function TableBrowseSidebar({
   onResetToDefault,
   onSelectDefaultView,
   onSelectDraftView,
+  onSelectPreset,
   onNew,
   onLinkedCreate,
   onExport,
@@ -43,6 +44,7 @@ export function TableBrowseSidebar({
   onResetToDefault: () => void
   onSelectDefaultView: () => void
   onSelectDraftView: () => void
+  onSelectPreset?: (presetId: number) => void
   onNew?: () => void
   onLinkedCreate?: () => void
   onExport?: (format: TableExportFormat, preview?: Window | null, all?: boolean) => void
@@ -65,6 +67,7 @@ export function TableBrowseSidebar({
       onResetToDefault={onResetToDefault}
       onSelectDefaultView={onSelectDefaultView}
       onSelectDraftView={onSelectDraftView}
+      onSelectPreset={onSelectPreset}
       actions={
         <TableActions
           canEdit={schema.canEdit}
@@ -130,6 +133,7 @@ function TableActions({
           startIcon={<AddIcon />}
           disabled={!canEdit}
           onClick={onNew}
+          data-cy="table-new"
         >
           {t('common.newItem', 'New {name}', { name: itemName })}
         </AppButton>
@@ -141,6 +145,7 @@ function TableActions({
             startIcon={<AccountTreeOutlinedIcon />}
             disabled={!canEdit}
             onClick={onLinkedCreate}
+            data-cy="table-linked-create"
           >
             {t('linkedCreate.action', 'Create linked…')}
           </AppButton>
@@ -152,6 +157,7 @@ function TableActions({
           endIcon={<KeyboardArrowDownIcon />}
           disabled={exporting || !onExport}
           onClick={openMenu}
+          data-cy="table-print"
         >
           <PrintOutlinedIcon sx={{ mr: 0.75, fontSize: 18 }} />
           {exporting ? t('common.exporting', 'Exporting…') : t('common.print', 'Print')}
@@ -162,27 +168,27 @@ function TableActions({
           onClose={() => setAnchor(null)}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         >
-          <MenuItem onClick={() => choose('print')}>
+          <MenuItem data-cy="table-export-print" onClick={() => choose('print')}>
             <PrintOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.print', 'Print')}
           </MenuItem>
-          <MenuItem onClick={() => choose('print', true)}>
+          <MenuItem data-cy="table-export-print-all" onClick={() => choose('print', true)}>
             <PrintOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             Print all, default sorting
           </MenuItem>
-          <MenuItem onClick={() => choose('pdf')}>
+          <MenuItem data-cy="table-export-pdf" onClick={() => choose('pdf')}>
             <PictureAsPdfOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.downloadPdf', 'Download PDF')}
           </MenuItem>
-          <MenuItem onClick={() => choose('csv')}>
+          <MenuItem data-cy="table-export-csv" onClick={() => choose('csv')}>
             <TableChartOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.downloadCsv', 'Download CSV')}
           </MenuItem>
-          <MenuItem onClick={() => choose('csv', true)}>
+          <MenuItem data-cy="table-export-csv-all" onClick={() => choose('csv', true)}>
             <TableChartOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             Save all as CSV, default sorting
           </MenuItem>
-          <MenuItem onClick={() => choose('xlsx')}>
+          <MenuItem data-cy="table-export-xlsx" onClick={() => choose('xlsx')}>
             <GridOnOutlinedIcon sx={{ mr: 1.25, fontSize: 18 }} />
             {t('common.downloadExcel', 'Download Excel')}
           </MenuItem>

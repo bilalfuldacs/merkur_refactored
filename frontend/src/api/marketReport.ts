@@ -111,6 +111,7 @@ export type MarketReportLandbased = {
   regulatory: MarketReportProperty[]
   recommendations: MarketReportProperty[]
   notes: string | null
+  metadata?: Record<string, { source: string | null; reliability: string | null; period: string | null; comment: string | null }>
 }
 
 export type MarketReportOnline = {
@@ -140,6 +141,14 @@ export type MarketReportPayload = {
     cluster: string | null
     iso4217: string | null
     currency_name_english: string | null
+    fx?: {
+      date: string
+      rate: number
+      rate_rounded: number
+      inverse_base: number
+      inverse: number
+      inverse_rounded: number
+    } | null
     authority: { name: string | null; website: string | null } | null
   }
   stakeholders: MarketReportPerson[]

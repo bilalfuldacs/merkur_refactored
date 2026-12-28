@@ -26,6 +26,7 @@ export function AppHeader({ variant = 'light' }: AppHeaderProps) {
     return (
       <Box
         component="header"
+        data-cy="app-header"
         sx={{
           pl: `max(16px, ${safeLeft})`,
           pr: `max(16px, ${safeRight})`,
@@ -51,6 +52,7 @@ export function AppHeader({ variant = 'light' }: AppHeaderProps) {
     <AppBar
       position="sticky"
       elevation={0}
+      data-cy="app-header"
       sx={{
         bgcolor: 'secondary.main',
         borderBottom: '5px solid',
@@ -70,6 +72,7 @@ export function AppHeader({ variant = 'light' }: AppHeaderProps) {
           component="a"
           href={APP_PATHS.home}
           aria-label={t('nav.home', 'MERKURflow home')}
+          data-cy="nav-home"
           onClick={(event) => {
             event.preventDefault()
             navigate(APP_PATHS.home)

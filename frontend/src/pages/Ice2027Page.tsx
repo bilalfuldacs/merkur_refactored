@@ -161,12 +161,13 @@ function CoveredBoard({
   return (
     <Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
-        <AppButton onClick={() => onOpen(ice2027OpenQuestionnairePath(eventSlug, { add: true }))}>Add product</AppButton>
+        <AppButton data-cy="ice-add-product" onClick={() => onOpen(ice2027OpenQuestionnairePath(eventSlug, { add: true }))}>Add product</AppButton>
         <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>
           Choose the competitor first, and type the name if it is not listed.
         </Typography>
       </Box>
       <TextField
+        data-cy="ice-search"
         fullWidth
         size="small"
         type="search"

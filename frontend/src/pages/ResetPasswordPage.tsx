@@ -140,6 +140,7 @@ export default function ResetPasswordPage() {
                     </Alert>
                   ) : null}
                   <AppTextField
+                    dataCy="reset-password"
                     type="password"
                     name="password"
                     autoComplete="new-password"
@@ -150,6 +151,7 @@ export default function ResetPasswordPage() {
                     slotProps={{ htmlInput: { maxLength: 50 } }}
                   />
                   <AppTextField
+                    dataCy="reset-password-confirm"
                     type="password"
                     name="password_confirmation"
                     autoComplete="new-password"
@@ -159,7 +161,7 @@ export default function ResetPasswordPage() {
                     disabled={isSubmitting || valid !== true}
                     slotProps={{ htmlInput: { maxLength: 50 } }}
                   />
-                  <AppButton type="submit" fullWidth loading={isSubmitting} disabled={!ready} endIcon={<ArrowForwardIcon />}>
+                  <AppButton type="submit" data-cy="reset-submit" fullWidth loading={isSubmitting} disabled={!ready} endIcon={<ArrowForwardIcon />}>
                     {t('reset.save', 'Save password')}
                   </AppButton>
                 </Stack>

@@ -131,6 +131,42 @@ export async function updateFeedback(
   return unwrapResource(payload)
 }
 
+export async function createPublicFeedback(input: {
+  submitter_name: string
+  submitter_email: string
+  department: string
+  feedback_type: string
+  related_area: string
+  subject: string
+  description: string
+  expected_impact?: string
+  priority?: string
+  screenshot?: File | null
+}): Promise<FeedbackSubmission> {
+  const form = new FormData()
+  form.append('submitter_name', input.submitter_name)
+  form.append('submitter_email', input.submitter_email)
+  form.append('department', input.department)
+  form.append('feedback_type', input.feedback_type)
+  form.append('related_area', input.related_area)
+  form.append('subject', input.subject)
+  form.append('description', input.description)
+  if (input.expected_impact) {
+    form.append('expected_impact', input.expected_impact)
+  }
+  if (input.priority) {
+    form.append('priority', input.priority)
+  }
+  if (input.screenshot) {
+    form.append('screenshot', input.screenshot)
+  }
+  const payload = await apiRequest<Wrapped<FeedbackSubmission>>('/public/feedback', {
+    method: 'POST',
+    body: form,
+  })
+  return unwrapResource(payload)
+}
+
 export async function createFeedback(input: FeedbackInput): Promise<FeedbackSubmission> {
   const form = new FormData()
   form.append('feedback_type', input.type)

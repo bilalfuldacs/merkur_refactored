@@ -21,6 +21,8 @@ class StoreCommunityPostRequest extends FormRequest
             'note' => ['required', 'string', 'max:280'],
             'table' => ['nullable', 'required_with:item_ID', 'string', 'max:30', 'exists:config__tables,table'],
             'item_ID' => ['nullable', 'required_with:table', 'integer', 'min:1'],
+            'parent_ID' => ['nullable', 'integer', 'min:1', 'exists:dynamic__posts,ID'],
+            'image' => ['nullable', 'file', 'max:5120', 'mimes:png,jpg,jpeg,gif,webp'],
         ];
     }
 }

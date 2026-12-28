@@ -220,10 +220,10 @@ export default function RoadmapPage() {
               aria-label={t('roadmap.viewAria', 'Roadmap view')}
               sx={pillGroupSx}
             >
-              <ToggleButton value="versions" sx={pillSx}>
+              <ToggleButton data-cy="roadmap-view-versions" value="versions" sx={pillSx}>
                 {t('roadmap.versions', 'Versions')}
               </ToggleButton>
-              <ToggleButton value="games" sx={pillSx}>
+              <ToggleButton data-cy="roadmap-view-games" value="games" sx={pillSx}>
                 {t('roadmap.games', 'Games')}
               </ToggleButton>
             </ToggleButtonGroup>

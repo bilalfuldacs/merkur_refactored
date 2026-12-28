@@ -49,6 +49,7 @@ export function LaunchpadCard({ item }: { item: LaunchpadCardItem }) {
       elevation={0}
       component={clickable ? 'button' : 'div'}
       type={clickable ? 'button' : undefined}
+      data-cy={`home-launchpad-${item.id}`}
       onClick={clickable ? () => navigate(item.path as string) : undefined}
       sx={{
         position: 'relative',

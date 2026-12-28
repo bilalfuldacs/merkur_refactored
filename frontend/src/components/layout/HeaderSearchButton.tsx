@@ -24,6 +24,7 @@ export function HeaderSearchButton() {
     <ButtonBase
       onClick={() => openFind()}
       aria-label={t('nav.search', 'Search')}
+      data-cy="nav-search"
       title={t('nav.searchShortcutHint', 'Search — {shortcut}', { shortcut })}
       sx={{
         display: 'inline-flex',

@@ -131,11 +131,14 @@ class TableHistoryService
                 continue;
             }
             $historyName = $this->historyTable($name);
+            $historyExists = $this->tableExists($historyName);
             $tables[] = [
                 'table' => $name,
                 'title' => (string) $config->title,
                 'has_history' => (bool) $config->has_history,
-                'history_table_exists' => $this->tableExists($historyName),
+                'history_table_exists' => $historyExists,
+                'triggers_present' => $this->triggerCount($name) >= 3,
+                'schema_ok' => $historyExists && $this->historySchemaMatches($name, $historyName),
             ];
         }
 
@@ -431,6 +434,31 @@ class TableHistoryService
     private function sameDisplay(?string $left, ?string $right): bool
     {
         return ($left ?? '') === ($right ?? '');
+    }
+
+    private function triggerCount(string $table): int
+    {
+        if (! $this->isSafeName($table)) {
+            return 0;
+        }
+
+        return (int) (DB::selectOne(
+            'SELECT COUNT(*) AS total FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = ?',
+            [$table],
+        )->total ?? 0);
+    }
+
+    private function historySchemaMatches(string $source, string $history): bool
+    {
+        $sourceColumns = Schema::getColumnListing($source);
+        $historyColumns = Schema::getColumnListing($history);
+        foreach (array_merge(['action', 'revision'], $sourceColumns) as $column) {
+            if (! in_array($column, $historyColumns, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function tableExists(string $table): bool

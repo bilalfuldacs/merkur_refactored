@@ -124,6 +124,22 @@ class TableRowsController extends Controller
         }
     }
 
+    public function deletePrecheck(Request $request, string $table, int $id, TableRowsService $rows): JsonResponse
+    {
+        $user = $this->user($request);
+
+        try {
+            $references = $rows->deletePrecheck($table, $user, $id);
+        } catch (InvalidArgumentException $exception) {
+            abort(404, $exception->getMessage());
+        }
+
+        return response()->json([
+            'ok' => $references === [],
+            'references' => $references,
+        ]);
+    }
+
     public function destroy(Request $request, string $table, int $id, TableRowsService $rows): JsonResponse
     {
         $user = $this->user($request);

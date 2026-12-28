@@ -34,6 +34,7 @@ export function HomeSearch() {
     >
       <Box sx={{ display: 'flex', alignItems: 'stretch' }}>
         <AppTextField
+          dataCy="home-search"
           autoFocus
           name="q"
           value={query}
@@ -63,6 +64,7 @@ export function HomeSearch() {
         <AppButton
           type="submit"
           color="info"
+          data-cy="home-search-submit"
           aria-label={t('search.aria', 'Find')}
           startIcon={<SearchIcon />}
           sx={{

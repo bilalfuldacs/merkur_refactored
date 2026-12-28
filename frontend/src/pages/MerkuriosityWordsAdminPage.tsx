@@ -136,6 +136,7 @@ export default function MerkuriosityWordsAdminPage() {
           <>
             <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap' }}>
               <TextField
+                data-cy="words-input"
                 size="small"
                 label="5-letter word"
                 value={draft}
@@ -149,7 +150,7 @@ export default function MerkuriosityWordsAdminPage() {
                 }}
                 sx={{ minWidth: 180 }}
               />
-              <AppButton disabled={busy} onClick={() => void addWord()}>
+              <AppButton data-cy="words-add" disabled={busy} onClick={() => void addWord()}>
                 Add word
               </AppButton>
             </Box>

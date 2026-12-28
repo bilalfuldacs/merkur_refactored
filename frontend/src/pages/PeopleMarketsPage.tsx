@@ -296,6 +296,7 @@ export default function PeopleMarketsPage() {
 
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
                 <AppTextField
+                  dataCy="people-markets-search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={isDirectory ? t('search.markets', 'Search markets or people') : 'Search people'}

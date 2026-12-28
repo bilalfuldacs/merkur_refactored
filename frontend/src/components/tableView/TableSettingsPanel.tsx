@@ -29,6 +29,7 @@ export function TableSettingsPanel({
   onResetToDefault,
   onSelectDefaultView,
   onSelectDraftView,
+  onSelectPreset,
 }: {
   schema: TableViewSchema
   draft: TableViewState
@@ -43,6 +44,7 @@ export function TableSettingsPanel({
   onResetToDefault: () => void
   onSelectDefaultView: () => void
   onSelectDraftView: () => void
+  onSelectPreset?: (presetId: number) => void
 }) {
   const { t, phrase } = useI18n()
   const title = catalogTitle(t, schema.table, schema.title)
@@ -63,6 +65,7 @@ export function TableSettingsPanel({
         <FormControl size="small" fullWidth sx={{ mb: 1.5 }}>
           <InputLabel id={`${schema.table}-view-label`}>{t('common.view', 'View')}</InputLabel>
           <Select
+            data-cy="table-view"
             labelId={`${schema.table}-view-label`}
             label={t('common.view', 'View')}
             value={viewMode}
@@ -72,16 +75,23 @@ export function TableSettingsPanel({
                 onSelectDefaultView()
               } else if (next === 'draft') {
                 onSelectDraftView()
+              } else if (next.startsWith('preset-')) {
+                onSelectPreset?.(Number(next.slice('preset-'.length)))
               }
             }}
             sx={{ bgcolor: 'rgba(0, 159, 227, 0.08)' }}
           >
-            <MenuItem value="default">
+            <MenuItem data-cy="table-view-default" value="default">
               {t('common.defaultView', 'Default ({name})', { name: schema.defaultViewName })}
             </MenuItem>
             {showDraftOption ? (
-              <MenuItem value="draft">{t('common.draftView', 'Draft')}</MenuItem>
+              <MenuItem data-cy="table-view-draft" value="draft">{t('common.draftView', 'Draft')}</MenuItem>
             ) : null}
+            {schema.viewPresets.map((preset) => (
+              <MenuItem key={preset.id} data-cy={`table-view-preset-${preset.id}`} value={`preset-${preset.id}`}>
+                {preset.name}
+              </MenuItem>
+            ))}
           </Select>
         </FormControl>
         <Typography sx={{ mb: 0.75, display: 'flex', alignItems: 'flex-start', gap: 1 }}>

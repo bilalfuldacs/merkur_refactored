@@ -257,6 +257,52 @@ function OverviewTab({ version, onOpen }: { version: ProductVersion; onOpen: (pa
         </Table>
       )}
 
+      {(version.focus_groups?.length ?? 0) > 0 ? (
+        <Table size="small" sx={{ mt: 2 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 800 }}>Jurisdiction</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>Date</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {(version.focus_groups ?? []).map((group) => (
+              <TableRow key={group.ID}>
+                <TableCell>{group.jurisdiction || '—'}</TableCell>
+                <TableCell>{group.start_date || '—'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      {(version.installations?.length ?? 0) > 0 ? (
+        <Table size="small" sx={{ mt: 2 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 800 }}>Name</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>1st Date</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>L</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>T</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>P</TableCell>
+              <TableCell sx={{ fontWeight: 800 }}>Perf</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {(version.installations ?? []).map((row) => (
+              <TableRow key={row.ID}>
+                <TableCell>{row.name || '—'}</TableCell>
+                <TableCell>{row.first_install_date || '—'}</TableCell>
+                <TableCell>{row.live}</TableCell>
+                <TableCell>{row.test}</TableCell>
+                <TableCell>{row.planned}</TableCell>
+                <TableCell sx={{ color: row.perf_rating === 'green' ? 'success.main' : row.perf_rating === 'yellow' ? 'warning.main' : row.perf_rating === 'red' ? 'error.main' : undefined }}>
+                  {row.perf_rating || '—'}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
       {version.focus_groups_count > 0 || version.installations_count > 0 ? (
         <Typography sx={{ mt: 2.5, color: 'text.secondary', fontSize: 13 }}>
           {[

@@ -102,6 +102,20 @@ export function updateTableRow(table: string, id: number, values: Record<string,
   }).then((payload) => payload.data)
 }
 
+export type DeleteReference = {
+  table: string
+  id: number
+  label: string
+  column: string
+  item_name: string | null
+}
+
+export function precheckDeleteTableRow(table: string, id: number): Promise<DeleteReference[]> {
+  return apiRequest<{ ok: boolean; references: DeleteReference[] }>(
+    `/tables/${encodeURIComponent(table)}/rows/${id}/delete-precheck`,
+  ).then((payload) => payload.references ?? [])
+}
+
 export function deleteTableRow(table: string, id: number): Promise<void> {
   return apiRequest(`/tables/${encodeURIComponent(table)}/rows/${id}`, {
     method: 'DELETE',

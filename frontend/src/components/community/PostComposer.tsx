@@ -59,7 +59,7 @@ export function PostComposer({
   people: MentionablePerson[]
   decolorize: boolean
   posting: boolean
-  onPost: (note: string, imagePreview?: string | null) => Promise<void>
+  onPost: (note: string, imagePreview?: string | null, image?: File | null) => Promise<void>
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const mentionRef = useRef<MentionFieldHandle>(null)
@@ -67,6 +67,7 @@ export function PostComposer({
   const [note, setNote] = useState('')
   const [fileName, setFileName] = useState<string | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
   const { t } = useI18n()
   const remaining = 280 - note.length
   const placeholders: Record<ComposerKind, string> = {
@@ -80,6 +81,7 @@ export function PostComposer({
       URL.revokeObjectURL(imagePreview)
     }
     setFileName(null)
+    setImageFile(null)
     setImagePreview(null)
   }
 
@@ -93,6 +95,7 @@ export function PostComposer({
       URL.revokeObjectURL(imagePreview)
     }
     setFileName(file.name)
+    setImageFile(file)
     setImagePreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : null)
   }
 
@@ -101,14 +104,16 @@ export function PostComposer({
     if (!text || posting) {
       return
     }
-    await onPost(text, imagePreview)
+    await onPost(text, imagePreview, imageFile)
     setNote('')
     setFileName(null)
+    setImageFile(null)
     setImagePreview(null)
   }
 
   return (
     <Box
+      data-cy="community-composer"
       sx={{
         mb: 2,
         p: { xs: 1.5, md: 2 },
@@ -133,15 +138,15 @@ export function PostComposer({
         aria-label={t('community.postType', 'Post type')}
         sx={{ ...pillGroupSx, mb: 1.5 }}
       >
-        <ToggleButton value="update" sx={pillSx}>
+        <ToggleButton data-cy="community-kind-update" value="update" sx={pillSx}>
           <CampaignOutlinedIcon sx={{ fontSize: 16, mr: 0.75 }} />
           {t('community.shareUpdate', 'Share update')}
         </ToggleButton>
-        <ToggleButton value="question" sx={pillSx}>
+        <ToggleButton data-cy="community-kind-question" value="question" sx={pillSx}>
           <HelpOutlineOutlinedIcon sx={{ fontSize: 16, mr: 0.75 }} />
           {t('community.ask', 'Ask question')}
         </ToggleButton>
-        <ToggleButton value="idea" sx={pillSx}>
+        <ToggleButton data-cy="community-kind-idea" value="idea" sx={pillSx}>
           <LightbulbOutlinedIcon sx={{ fontSize: 16, mr: 0.75 }} />
           {t('community.suggest', 'Suggest idea')}
         </ToggleButton>
@@ -150,6 +155,7 @@ export function PostComposer({
       <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
         <UserAvatar user={user} size="md" decolorize={decolorize} />
         <MentionField
+          dataCy="community-note"
           ref={mentionRef}
           people={people}
           decolorize={decolorize}
@@ -195,7 +201,7 @@ export function PostComposer({
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Typography sx={{ fontSize: 12, color: remaining < 20 ? 'error.main' : 'text.secondary' }}>{remaining}</Typography>
-          <AppButton size="small" disabled={!note.trim() || posting} onClick={() => void submit()}>
+          <AppButton size="small" data-cy="community-post" disabled={!note.trim() || posting} onClick={() => void submit()}>
             {posting ? t('community.posting', 'Posting…') : t('community.post', 'Post')}
           </AppButton>
         </Box>

@@ -14,7 +14,7 @@ import type { FindCategory } from '@/api/search'
 import { AppButton, AppTextField } from '@/components/ui'
 import { tableBrowsePath } from '@/config/tablePages'
 import { useI18n } from '@/i18n'
-import { findPath, useAppPath } from '@/routing'
+import { findPath, marketReportPath, useAppPath } from '@/routing'
 import { FIND_QUICK_LINKS, matchQuickLink } from './quickLinks'
 
 type ResultRef = { table: string; id: number }
@@ -60,7 +60,7 @@ export function FindModal({
       return
     }
     const handle = window.setTimeout(() => {
-      void getGlobalSearch(value, 20, true)
+      void getGlobalSearch(value, 100, true)
         .then((payload) => {
           setCategories(payload.categories)
           setSelected(-1)
@@ -81,7 +81,7 @@ export function FindModal({
     event.preventDefault()
     if (selected >= 0 && results[selected]) {
       const item = results[selected]
-      go(`${tableBrowsePath(item.table)}?id=${item.id}`)
+      go(item.table === 'jurisdictions' && /^#m[A-Za-z]{2}$/.test(query.trim()) ? marketReportPath(item.id) : `${tableBrowsePath(item.table)}?id=${item.id}`)
       return
     }
     if (quickLink) {
@@ -104,11 +104,12 @@ export function FindModal({
   let running = 0
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" data-cy="find-modal">
       <DialogContent sx={{ pt: 2.5, pb: 2 }}>
         <Box component="form" onSubmit={handleSubmit}>
           <Box sx={{ display: 'flex', alignItems: 'stretch' }}>
             <AppTextField
+              dataCy="find-query"
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -124,6 +125,7 @@ export function FindModal({
             <AppButton
               type="submit"
               color="info"
+              data-cy="find-submit"
               startIcon={quickLink ? <BoltOutlinedIcon /> : <SearchIcon />}
               sx={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, px: 2 }}
             >
@@ -139,7 +141,7 @@ export function FindModal({
         {categories.length === 0 ? (
           <List dense sx={{ mt: 1.5 }}>
             {listedLinks.map((item) => (
-              <ListItemButton key={item.key} onClick={() => go(item.path)}>
+              <ListItemButton key={item.key} data-cy={`find-quick-${item.key}`} onClick={() => go(item.path)}>
                 <ListItemText
                   primary={t(item.labelKey, item.label)}
                   secondary={item.key}
@@ -167,8 +169,9 @@ export function FindModal({
                     return (
                       <ListItemButton
                         key={`${category.table}-${item.id}`}
+                        data-cy={`find-result-${category.table}-${item.id}`}
                         selected={selected === absolute}
-                        onClick={() => go(`${tableBrowsePath(category.table)}?id=${item.id}`)}
+                        onClick={() => go(category.table === 'jurisdictions' && /^#m[A-Za-z]{2}$/.test(query.trim()) ? marketReportPath(item.id) : `${tableBrowsePath(category.table)}?id=${item.id}`)}
                       >
                         <ListItemText
                           primary={item.title}

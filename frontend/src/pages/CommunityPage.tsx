@@ -7,7 +7,6 @@ import Typography from '@mui/material/Typography'
 import {
   createCommunityPost,
   deleteCommunityPost,
-  getCommunityPost,
   getCommunityPosts,
   getMentionablePeople,
   toggleCommunityBookmark,
@@ -107,20 +106,12 @@ export default function CommunityPage() {
     setFailed(false)
     setPage(1)
 
-    void getCommunityPosts({ view, page: 1 })
+    void getCommunityPosts(Number.isInteger(focusId) && focusId > 0 ? { thread: focusId, page: 1, per_page: 100 } : { view, page: 1 })
       .then(async (result) => {
         if (cancelled) {
           return
         }
-        let next = result.data
-        if (Number.isInteger(focusId) && focusId > 0 && !next.some((post) => post.ID === focusId)) {
-          try {
-            const focused = await getCommunityPost(focusId)
-            next = [focused, ...next]
-          } catch {
-            // Keep the feed if the linked conversation is gone.
-          }
-        }
+        const next = result.data
         if (!cancelled) {
           setPosts(next)
           setLastPage(result.meta.last_page)
@@ -156,13 +147,18 @@ export default function CommunityPage() {
     setLastPage(result.meta.last_page)
   }
 
-  async function handlePost(note: string, imagePreview?: string | null) {
+  async function handlePost(note: string, imagePreview?: string | null, image?: File | null) {
     setPosting(true)
     try {
-      const created = await createCommunityPost(note)
+      const created = await createCommunityPost(note, {
+        parent_ID: Number.isInteger(focusId) && focusId > 0 ? focusId : undefined,
+        image: image ?? null,
+      })
       setPosts((current) => [{ ...created, imagePreview: imagePreview ?? null, can_edit: true }, ...(current ?? [])])
-      setView('timeline')
-      setTab('all')
+      if (!(Number.isInteger(focusId) && focusId > 0)) {
+        setView('timeline')
+        setTab('all')
+      }
     } finally {
       setPosting(false)
     }
@@ -249,16 +245,16 @@ export default function CommunityPage() {
             aria-label={t('community.type', 'Conversation type')}
             sx={{ ...pillGroupSx, mb: 2 }}
           >
-            <ToggleButton value="all" sx={pillSx}>
+            <ToggleButton data-cy="community-tab-all" value="all" sx={pillSx}>
               {t('community.all', 'All conversations')}
             </ToggleButton>
-            <ToggleButton value="idea" sx={pillSx}>
+            <ToggleButton data-cy="community-tab-idea" value="idea" sx={pillSx}>
               {t('community.ideas', 'Ideas')}
             </ToggleButton>
-            <ToggleButton value="question" sx={pillSx}>
+            <ToggleButton data-cy="community-tab-question" value="question" sx={pillSx}>
               {t('community.questions', 'Questions')}
             </ToggleButton>
-            <ToggleButton value="update" sx={pillSx}>
+            <ToggleButton data-cy="community-tab-update" value="update" sx={pillSx}>
               {t('community.updates', 'Updates')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -276,7 +272,7 @@ export default function CommunityPage() {
               }}
             >
               <Box>
-                {view === 'timeline' ? (
+                {view === 'timeline' || (Number.isInteger(focusId) && focusId > 0) ? (
                   <PostComposer user={user} people={people} decolorize={decolorize} posting={posting} onPost={handlePost} />
                 ) : (
                   <Typography sx={{ fontWeight: 800, mb: 2 }}>

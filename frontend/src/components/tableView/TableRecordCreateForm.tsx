@@ -11,7 +11,8 @@ import type { RelationLookupOption, TableRow } from '@/api'
 import { AppButton } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import type { TableViewSchema } from '@/tableView'
-import { TableRecordField } from './TableRecordField'
+import { FormColumnList } from './FormColumnList'
+import { SectionMetadataEditor } from './SectionMetadataEditor'
 import {
   apiErrorMessage,
   createPayload,
@@ -158,37 +159,38 @@ export function TableRecordCreateForm({
           {error}
         </Alert>
       ) : null}
-      {primary.map((column) => (
-        <TableRecordField
-          key={column.key}
-          table={table}
-          column={column}
-          row={{ ID: 0 }}
-          value={draft[column.key]}
-          lookups={lookups[column.key] ?? []}
-          canEdit={schema.canEdit}
-          creating
-          onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
-          onOpenRelated={onOpenRelated}
+      <FormColumnList
+        table={table}
+        schema={schema}
+        columns={primary}
+        row={{ ID: 0 }}
+        draft={draft}
+        lookups={lookups}
+        creating
+        onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
+        onOpenRelated={onOpenRelated}
+      />
+      {schema.hasSectionMetadata ? (
+        <SectionMetadataEditor
+          value={draft.metadata}
+          readOnly={!schema.canEdit}
+          onChange={(next) => setDraft((current) => ({ ...current, metadata: next }))}
         />
-      ))}
+      ) : null}
       {extra.length > 0 ? (
         <>
           <Collapse in={showMore}>
-            {extra.map((column) => (
-              <TableRecordField
-                key={column.key}
-                table={table}
-                column={column}
-                row={{ ID: 0 }}
-                value={draft[column.key]}
-                lookups={lookups[column.key] ?? []}
-                canEdit={schema.canEdit}
-                creating
-                onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
-                onOpenRelated={onOpenRelated}
-              />
-            ))}
+            <FormColumnList
+              table={table}
+              schema={schema}
+              columns={extra}
+              row={{ ID: 0 }}
+              draft={draft}
+              lookups={lookups}
+              creating
+              onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
+              onOpenRelated={onOpenRelated}
+            />
           </Collapse>
           <AppButton
             type="button"

@@ -49,6 +49,7 @@ import {
   execHiddenSx,
   useReportSnippet,
 } from '@/components/marketReport'
+import { renderLiteMarkdown } from '@/components/marketReport/liteMarkdown'
 import { TableRecordAssets } from '@/components/tableView'
 import { UserAvatar } from '@/components/user'
 import { tableBrowsePath } from '@/config/tablePages'
@@ -216,7 +217,7 @@ export default function MarketReportPage() {
 
           <style>{`@media print { .MuiAppBar-root, footer, .report-print { display: none !important; } }`}</style>
           <Box className="report-print" sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-            <AppButton size="small" variant="outlined" onClick={() => window.print()}>
+            <AppButton size="small" variant="outlined" data-cy="market-report-print" onClick={() => window.print()}>
               Print
             </AppButton>
           </Box>
@@ -316,6 +317,7 @@ export default function MarketReportPage() {
                   {payload.can_edit && market ? (
                     <MarketActionButton
                       appearance="outline"
+                      data-cy="market-report-edit"
                       startIcon={<TrendingUpOutlinedIcon />}
                       onClick={() => navigate(`${tableBrowsePath(market.table)}?id=${marketId}`)}
                       sx={{ mb: 1, ...execHiddenSx }}
@@ -333,8 +335,9 @@ export default function MarketReportPage() {
                   {payload.can_edit ? (
                     <MarketActionButton
                       appearance="filled"
+                      data-cy="market-report-create"
                       startIcon={<TrendingUpOutlinedIcon />}
-                      onClick={() => navigate(tableBrowsePath(jurisdiction.segment === 'online' ? 'markets_online' : 'markets_landbased'))}
+                      onClick={() => navigate(`${tableBrowsePath(jurisdiction.segment === 'online' ? 'markets_online' : 'markets_landbased')}?new=1&ppf=jurisdiction_ID&ppv=${jurisdiction.id}`)}
                       sx={{ mb: 1 }}
                     >
                       Create
@@ -346,6 +349,7 @@ export default function MarketReportPage() {
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ...execHiddenSx }}>
                 <MarketActionButton
                   appearance="outline"
+                  data-cy="market-report-jurisdiction"
                   startIcon={<AccountBalanceOutlinedIcon />}
                   onClick={() => navigate(`${tableBrowsePath('jurisdictions')}?id=${jurisdiction.id}`)}
                 >
@@ -383,7 +387,7 @@ export default function MarketReportPage() {
 
           <Box sx={{ counterReset: 'report' }}>
             {landbased ? (
-              <LandbasedReport market={landbased} customers={payload.key_customers} currency={currencyLine(jurisdiction)} authority={authorityLine(jurisdiction)} />
+              <LandbasedReport market={landbased} customers={payload.key_customers} currency={currencyLine(jurisdiction)} authority={authorityLine(jurisdiction)} jurisdictionId={jurisdiction.id} />
             ) : null}
             {online ? (
               <>
@@ -408,7 +412,7 @@ export default function MarketReportPage() {
                   notesKey="notes"
                   notesValue={online.notes}
                 >
-                  <Typography sx={{ whiteSpace: 'pre-wrap' }}>{emptyLabel(online.notes)}</Typography>
+                  <Box dangerouslySetInnerHTML={{ __html: online.notes ? renderLiteMarkdown(online.notes) : emptyLabel(online.notes) }} />
                 </ReportSection>
               </>
             ) : null}
@@ -480,17 +484,20 @@ function LandbasedReport({
   customers,
   currency,
   authority,
+  jurisdictionId,
 }: {
   market: MarketReportLandbased
   customers: MarketReportPayload['key_customers']
   currency: string
   authority: ReactNode
+  jurisdictionId: number
 }) {
+  const { navigate } = useAppPath()
   const kpis = market.kpis
 
   return (
     <>
-      <ReportSection id="s1" icon={<TrendingUpOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Basic Market Information" cadence="annually">
+      <ReportSection id="s1" icon={<TrendingUpOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Basic Market Information" cadence="annually" meta={market.metadata?.BMI}>
         <Box sx={execHiddenSx}>
           <Box sx={{ overflowX: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'common.white', mb: 2 }}>
             <Table size="small">
@@ -570,7 +577,14 @@ function LandbasedReport({
               {customers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={3} align="center">
-                    Key Customers can be assigned in Partner Activities.
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => navigate(`${tableBrowsePath('partner_activities')}?new=1&ppf=jurisdiction_ID&ppv=${jurisdictionId}`)}
+                      sx={{ border: 0, p: 0, bgcolor: 'transparent', color: 'info.main', cursor: 'pointer', font: 'inherit' }}
+                    >
+                      Key Customers can be assigned in Partner Activities.
+                    </Box>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -595,7 +609,7 @@ function LandbasedReport({
         </Box>
       </ReportSection>
 
-      <ReportSection id="s3" icon={<PieChartOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Top Competitors × Market Share" cadence="annually">
+      <ReportSection id="s3" icon={<PieChartOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Top Competitors × Market Share" cadence="annually" meta={market.metadata?.TCMS}>
         {market.competitors.slices.length > 0 ? (
           <Box sx={{ mb: 2 }}>
             <SharePie size={280} slices={market.competitors.slices} />
@@ -604,16 +618,16 @@ function LandbasedReport({
         <MatrixTable matrix={market.competitors.matrix} />
       </ReportSection>
 
-      <ReportSection id="s4" icon={<TableChartOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="SWOT Competitors" cadence="annually">
+      <ReportSection id="s4" icon={<TableChartOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="SWOT Competitors" cadence="annually" meta={market.metadata?.SWOT}>
         <MatrixTable matrix={market.swot} />
       </ReportSection>
 
-      <ReportSection id="s5" icon={<CasinoOutlinedIcon sx={{ color: '#ffcc00' }} />} title="Top Games × Performance Index" cadence="quarterly" exec={false}>
+      <ReportSection id="s5" icon={<CasinoOutlinedIcon sx={{ color: '#ffcc00' }} />} title="Top Games × Performance Index" cadence="quarterly" exec={false} meta={market.metadata?.TGPI}>
         <MatrixTable matrix={market.top_games} />
         {market.top_games_comment ? <Typography sx={{ whiteSpace: 'pre-wrap' }}>{market.top_games_comment}</Typography> : null}
       </ReportSection>
 
-      <ReportSection id="s6" icon={<HubOutlinedIcon sx={{ color: '#ffcc00' }} />} title="Analysis by Game Type" cadence="quarterly/semi-annually" exec={false}>
+      <ReportSection id="s6" icon={<HubOutlinedIcon sx={{ color: '#ffcc00' }} />} title="Analysis by Game Type" cadence="quarterly/semi-annually" exec={false} meta={market.metadata?.AGT}>
         <MatrixTable matrix={market.game_types} />
         {market.game_types_comment ? <Typography sx={{ whiteSpace: 'pre-wrap' }}>{market.game_types_comment}</Typography> : null}
       </ReportSection>
@@ -623,12 +637,13 @@ function LandbasedReport({
         icon={<FunctionsOutlinedIcon sx={{ color: '#ffcc00' }} />}
         title="Game Mechanics & Mathematics"
         cadence="semi-annually"
+        meta={market.metadata?.GMM}
         editableRows={market.mechanics}
       >
         <PropertyTable rows={market.mechanics} />
       </ReportSection>
 
-      <ReportSection id="s8" icon={<CropSquareOutlinedIcon sx={{ color: '#a2c617' }} />} title="Top Cabinets × Performance" cadence="quarterly/semi-annually" exec={false}>
+      <ReportSection id="s8" icon={<CropSquareOutlinedIcon sx={{ color: '#a2c617' }} />} title="Top Cabinets × Performance" cadence="quarterly/semi-annually" exec={false} meta={market.metadata?.TCP}>
         <MatrixTable matrix={market.top_cabinets} />
       </ReportSection>
 
@@ -637,12 +652,13 @@ function LandbasedReport({
         icon={<EuroOutlinedIcon sx={{ color: '#b2b2b2' }} />}
         title="Commercial Model"
         cadence="semi-annually"
+        meta={market.metadata?.CM}
         editableRows={market.commercial}
       >
         <PropertyTable rows={market.commercial} />
       </ReportSection>
 
-      <ReportSection id="s10" icon={<SpeedOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Key Performance Metrics" cadence="quarterly">
+      <ReportSection id="s10" icon={<SpeedOutlinedIcon sx={{ color: '#b2b2b2' }} />} title="Key Performance Metrics" cadence="quarterly" meta={market.metadata?.KPM}>
         <MatrixTable matrix={market.key_perf_metrics} />
         {market.key_perf_metrics_comment ? <Typography sx={{ whiteSpace: 'pre-wrap' }}>{market.key_perf_metrics_comment}</Typography> : null}
       </ReportSection>
@@ -652,6 +668,7 @@ function LandbasedReport({
         icon={<GroupsOutlinedIcon sx={{ color: '#b2b2b2' }} />}
         title="Player Segmentation"
         cadence="annually"
+        meta={market.metadata?.PS}
         editableRows={market.players}
       >
         <PropertyTable rows={market.players} />
@@ -662,6 +679,7 @@ function LandbasedReport({
         icon={<QueryStatsOutlinedIcon sx={{ color: '#b2b2b2' }} />}
         title="Key Local Insights"
         cadence="semi-annually"
+        meta={market.metadata?.KLI}
         editableRows={market.insights}
       >
         <PropertyTable rows={market.insights} />
@@ -673,6 +691,7 @@ function LandbasedReport({
         title="Regulatory Landscape"
         cadence="semi-annually"
         exec={false}
+        meta={market.metadata?.RL}
         editableRows={market.regulatory}
       >
         <PropertyTable rows={market.regulatory} />
@@ -683,6 +702,7 @@ function LandbasedReport({
         icon={<StarOutlinedIcon sx={{ color: 'merkur.pink' }} />}
         title="Strategic Recommendations"
         cadence="semi-annually"
+        meta={market.metadata?.SR}
         editableRows={market.recommendations}
       >
         <PropertyTable rows={market.recommendations} />
@@ -696,8 +716,12 @@ function LandbasedReport({
         exec={false}
         notesKey="notes"
         notesValue={market.notes}
+        meta={market.metadata?.N}
       >
-        <Typography sx={{ whiteSpace: 'pre-wrap' }}>{emptyLabel(market.notes)}</Typography>
+        <Typography
+          sx={{ whiteSpace: 'pre-wrap' }}
+          dangerouslySetInnerHTML={{ __html: market.notes ? renderLiteMarkdown(market.notes) : emptyLabel(market.notes) }}
+        />
       </ReportSection>
     </>
   )
@@ -744,10 +768,12 @@ function tableOfContents(hasMarket: boolean, landbased: boolean): TocItem[] {
 function currencyLine(jurisdiction: MarketReportPayload['jurisdiction']): string {
   const name = jurisdiction.currency_name_english
   const code = jurisdiction.iso4217
-  if (name && code) {
-    return `${name} (${code})`
+  const base = name && code ? `${name} (${code})` : name || code || '—'
+  const fx = jurisdiction.fx
+  if (!fx || !code || code === 'EUR') {
+    return base
   }
-  return name || code || '—'
+  return `${base}, 1 EUR = ${fx.rate_rounded} ${code} · ${fx.inverse_base} ${code} = ${fx.inverse_rounded} EUR as of ${fx.date}`
 }
 
 function authorityLine(jurisdiction: MarketReportPayload['jurisdiction']) {

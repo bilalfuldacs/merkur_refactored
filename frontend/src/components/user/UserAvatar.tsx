@@ -48,6 +48,7 @@ export type UserAvatarProps = {
   selected?: boolean
   showHoverDetails?: boolean
   onClick?: () => void
+  'data-cy'?: string
 }
 
 function initialsFor(user: UserAvatarUser | null): string {
@@ -87,6 +88,7 @@ export function UserAvatar({
   selected = false,
   showHoverDetails = false,
   onClick,
+  'data-cy': dataCy,
 }: UserAvatarProps) {
   const dimensions = sizes[size]
   const roleId = user?.role_ID ?? 0
@@ -102,6 +104,7 @@ export function UserAvatar({
       type={clickable ? 'button' : undefined}
       aria-label={name}
       aria-pressed={clickable ? selected : undefined}
+      data-cy={dataCy}
       onClick={onClick}
       sx={{
         ...dimensions,

@@ -233,10 +233,10 @@ export default function RolesAdminPage() {
         ) : (
           <>
             <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()}>
+              <AppButton variant="outlined" color="inherit" data-cy="roles-refresh" onClick={() => void load()}>
                 Refresh
               </AppButton>
-              <AppButton onClick={openCreate}>New role</AppButton>
+              <AppButton data-cy="roles-new" onClick={openCreate}>New role</AppButton>
             </Box>
 
             {message ? (

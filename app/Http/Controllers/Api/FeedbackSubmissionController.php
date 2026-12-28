@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreFeedbackSubmissionRequest;
+use App\Http\Requests\StorePublicFeedbackRequest;
 use App\Http\Requests\UpdateFeedbackSubmissionRequest;
 use App\Http\Resources\FeedbackSubmissionResource;
 use App\Models\FeedbackSubmission;
@@ -158,6 +159,25 @@ class FeedbackSubmissionController extends Controller
         $feedbackSubmission->submitter_email ??= $user->username;
         $feedbackSubmission->priority ??= 'medium';
         $feedbackSubmission->status = 'under_review';
+        $feedbackSubmission->submitted_at = now();
+        $feedbackSubmission->save();
+
+        if ($request->file('screenshot')) {
+            $this->storage->store($feedbackSubmission, $request->file('screenshot'));
+            $feedbackSubmission->save();
+        }
+
+        return (new FeedbackSubmissionResource($feedbackSubmission->load(['submitter', 'reviewer'])))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function storePublic(StorePublicFeedbackRequest $request): JsonResponse
+    {
+        $feedbackSubmission = new FeedbackSubmission($request->safe()->except(['screenshot']));
+        $feedbackSubmission->mod_by = $request->user()?->ID;
+        $feedbackSubmission->priority ??= 'medium';
+        $feedbackSubmission->status = 'new';
         $feedbackSubmission->submitted_at = now();
         $feedbackSubmission->save();
 

@@ -44,7 +44,7 @@ class TablesCatalogService
 
             $isSystem = (bool) $config->system_table;
             $tableName = (string) $config->table;
-            $faded = $tableName === 'test';
+            $faded = $tableName === 'test' || (string) $config->table_type === 'secondary';
 
             $currentTables[] = [
                 'id' => $config->ID,

@@ -1,0 +1,927 @@
+{
+    "venues": [
+        {
+            "id": "v7",
+            "market": "Mexico",
+            "customer": "Caliente",
+            "name": "Gonzalitos",
+            "city": "Monterrey",
+            "pmm": "Ricardo Espinosa",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "9am",
+            "closes": "4am",
+            "goLive": "2026-05-18",
+            "casinoBenchmark": "26092",
+            "zoneBenchmark": "N/A",
+            "frequency": "Monthly",
+            "dataMode": "Machine Meters + MARS"
+        },
+        {
+            "id": "v8",
+            "market": "Mexico",
+            "customer": "Codere",
+            "name": "Yak Universidad",
+            "city": "Mexico City",
+            "pmm": "Ricardo Espinosa",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "11am",
+            "closes": "3am",
+            "goLive": "2026-03-20",
+            "casinoBenchmark": "25676",
+            "zoneBenchmark": "25096",
+            "frequency": "Monthly",
+            "dataMode": "Machine Meters + MARS"
+        },
+        {
+            "id": "v9",
+            "market": "Mexico",
+            "customer": "Big Bola",
+            "name": "Atizapan",
+            "city": "Mexico City",
+            "pmm": "Ricardo Espinosa",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "10am",
+            "closes": "4am",
+            "goLive": "2026-05-21",
+            "casinoBenchmark": "18800",
+            "zoneBenchmark": "21700",
+            "frequency": "Monthly",
+            "dataMode": "Machine Meters + MARS"
+        },
+        {
+            "id": "v10",
+            "market": "Mexico",
+            "customer": "Big Bola",
+            "name": "Antea",
+            "city": "Queretaro",
+            "pmm": "Ricardo Espinosa",
+            "backup": "Kevin Schmidt",
+            "contract": "N",
+            "opens": "10am",
+            "closes": "3am",
+            "goLive": "2026-08-03",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Monthly",
+            "dataMode": "Machine Meters + MARS"
+        },
+        {
+            "id": "v11",
+            "market": "Mexico",
+            "customer": "Foliatti",
+            "name": "Guadalupe",
+            "city": "Monterrey",
+            "pmm": "Ricardo Espinosa",
+            "backup": "Kevin Schmidt",
+            "contract": "N",
+            "opens": "24hr",
+            "closes": "24hr",
+            "goLive": "N/A",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Monthly",
+            "dataMode": "Machine Meters"
+        },
+        {
+            "id": "v12",
+            "market": "Serbia",
+            "customer": "Balkan Bet",
+            "name": "Gospodara Vucica",
+            "city": "Belgrade, Ravanicka 52",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-07-28",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v13",
+            "market": "Serbia",
+            "customer": "Balkan Bet",
+            "name": "Pozeska 3",
+            "city": "Belgrade, Pozeska 81 A",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-07-28",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v14",
+            "market": "Serbia",
+            "customer": "Balkan Bet",
+            "name": "Nehruova",
+            "city": "Belgrade, Japanska 12",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-06-16",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v15",
+            "market": "Serbia",
+            "customer": "Balkan Bet",
+            "name": "Arena 2",
+            "city": "Belgrade, Bulevar Arsenija Cernojevica 65",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-09-08",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v16",
+            "market": "Serbia",
+            "customer": "Pionir",
+            "name": "WIN WIN ",
+            "city": "Belgrade, Bulevar Arsenija Cernojevica 69 B",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-09-08",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v17",
+            "market": "Serbia",
+            "customer": "Pionir",
+            "name": "THEATHAR",
+            "city": "Belgrade, Milesevska 64",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-03-10",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v18",
+            "market": "Serbia",
+            "customer": "Pionir",
+            "name": "27.MARTA",
+            "city": "Belgrade, Ulica 27. Marta 40",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-09-04",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v19",
+            "market": "Serbia",
+            "customer": "Pionir",
+            "name": "TC STADION",
+            "city": "Belgrade, Zaplanjska 32",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-09-07",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v20",
+            "market": "Serbia",
+            "customer": "Pionir",
+            "name": "USTANICKA",
+            "city": "Belgrade, Ustanicka 12 G",
+            "pmm": "Mario Perekovic",
+            "backup": "Kevin Schmidt",
+            "contract": "Y",
+            "opens": "0.375",
+            "closes": "0.125",
+            "goLive": "2026-09-07",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v21",
+            "market": "Italy",
+            "customer": "Venice",
+            "name": "Casino Venice",
+            "city": "???",
+            "pmm": "Kevin Schmidt",
+            "backup": "Nils Wilmsmann",
+            "contract": "Y",
+            "opens": "N/A",
+            "closes": "N/A",
+            "goLive": "N/A",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "Bi-weekly",
+            "dataMode": "MARs"
+        },
+        {
+            "id": "v22",
+            "market": "France",
+            "customer": "Modulus",
+            "name": "Casino Monte-Carlo",
+            "city": "Pl. du Casino, 98000 Monaco",
+            "pmm": "Kevin Schmidt",
+            "backup": "Jonas Körbe",
+            "contract": "N",
+            "opens": "N/A",
+            "closes": "N/A",
+            "goLive": "N/A",
+            "casinoBenchmark": "N/A",
+            "zoneBenchmark": "N/A",
+            "frequency": "N/A",
+            "dataMode": "N/A"
+        }
+    ],
+    "plans": [
+        {
+            "game": "Paw Link 2 - Racoon",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Paw Link 2 - Racoon",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Paw Link 2 - Racoon",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Paw Link 2 - Bunny",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Paw Link 2 - Bunny",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Paw Link 2 - Bunny",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Dimension Link - Rise of the Scarab",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Dimension Link - Secret of the Hawk",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Kira & Basu",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Kira & Basu",
+            "market": "Serbia",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Chinese Wonders",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Chinese Wonders",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Chinese Wonders",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Magic Genie",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Magic Genie",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Triple Riches Link - Magic Genie",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Empress",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Empress",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Empress",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Emperor",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Emperor",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Imperial River Temple - Emperor",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 1",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 1",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 1",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 2",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 2",
+            "market": "France",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Roots of Riches - Game 2",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Buzz Link - Fire Buzz",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Buzz Link - Fire Buzz",
+            "market": "Serbia",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Buzz Link - Storm Buzz",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Buzz Link - Storm Buzz",
+            "market": "Serbia",
+            "venue": null,
+            "period": "Q1-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf - Village",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf - Village",
+            "market": "France",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf - Village",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf-  Forrest",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf-  Forrest",
+            "market": "France",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Mooney Wolf-  Forrest",
+            "market": "Italy",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Prime Line 2",
+            "market": "Mexico",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        },
+        {
+            "game": "Prime Line 2",
+            "market": "Serbia",
+            "venue": null,
+            "period": "Q2-2027",
+            "status": "Planned",
+            "source": "Overall / Game Plan 2027",
+            "scope": "market"
+        }
+    ],
+    "games": [
+        {
+            "name": "Paw Link 2 - Racoon",
+            "studio": "Merkur Excellence",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Paw Link 2 - Bunny",
+            "studio": "Merkur Excellence",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Dimension Link - Rise of the Scarab",
+            "studio": "adp",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Dimension Link - Secret of the Hawk",
+            "studio": "adp",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Kira & Basu",
+            "studio": "Gaming Arts",
+            "cabinetType": "Multi Screen"
+        },
+        {
+            "name": "Triple Riches Link - Chinese Wonders",
+            "studio": "MERKUR Austria",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Triple Riches Link - Magic Genie",
+            "studio": "MERKUR Austria",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Imperial River Temple - Empress",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Imperial River Temple - Emperor",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Roots of Riches - Game 1",
+            "studio": "Merkur Excellence",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Roots of Riches - Game 2",
+            "studio": "Merkur Excellence",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Buzz Link - Fire Buzz",
+            "studio": "Atlas",
+            "cabinetType": "Multi Screen"
+        },
+        {
+            "name": "Buzz Link - Storm Buzz",
+            "studio": "Atlas",
+            "cabinetType": "Multi Screen"
+        },
+        {
+            "name": "Mooney Wolf - Village",
+            "studio": "Lucky Nugget Gaming",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Mooney Wolf-  Forrest",
+            "studio": "Lucky Nugget Gaming",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Prime Line 2",
+            "studio": "adp",
+            "cabinetType": "Multi Screen"
+        },
+        {
+            "name": "Starburst - Classic",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Starburst - Supernova",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Xin Yun Jie Link",
+            "studio": "Lucky Nugget Gaming",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Bigger Pig",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Inf",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Wild Temple 2 - Panda & Monkey",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Wild Temple 2 - Panda & Tiger",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Mysteries of Atlantis - Triton",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Mysteries of Atlantis - Thetis",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Lucky Wish - Buffalo",
+            "studio": "RTG",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Lucky Wish - Dolphin",
+            "studio": "RTG",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Showtime - Hollywood",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Showtime - Las Vegas",
+            "studio": "Gaming Arts",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Aztec Link - Game 1",
+            "studio": "Kaiser",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Aztec Link - Game 2",
+            "studio": "Kaiser",
+            "cabinetType": "Portrait Screen"
+        },
+        {
+            "name": "Dimension Link",
+            "studio": "N/A",
+            "cabinetType": "N/A"
+        },
+        {
+            "name": "Glory of Giza",
+            "studio": "N/A",
+            "cabinetType": "N/A"
+        },
+        {
+            "name": "Paw Link",
+            "studio": "N/A",
+            "cabinetType": "N/A"
+        },
+        {
+            "name": "Lion's Amulet",
+            "studio": "N/A",
+            "cabinetType": "N/A"
+        }
+    ],
+    "installations": [
+        {
+            "market": "Mexico",
+            "venue": "v7",
+            "venueName": "Gonzalitos",
+            "game": "Dimension Link",
+            "slot": "1",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v7",
+            "venueName": "Gonzalitos",
+            "game": "Glory of Giza",
+            "slot": "2",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v8",
+            "venueName": "Yak Universidad",
+            "game": "Glory of Giza",
+            "slot": "1",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v9",
+            "venueName": "Atizapan",
+            "game": "Paw Link",
+            "slot": "1",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v9",
+            "venueName": "Atizapan",
+            "game": "Glory of Giza",
+            "slot": "2",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v10",
+            "venueName": "Antea",
+            "game": "Lion's Amulet",
+            "slot": "1",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v10",
+            "venueName": "Antea",
+            "game": "Glory of Giza",
+            "slot": "2",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        },
+        {
+            "market": "Mexico",
+            "venue": "v11",
+            "venueName": "Guadalupe",
+            "game": "Glory of Giza",
+            "slot": "1",
+            "cabinet": "N/A",
+            "serial": "N/A",
+            "status": "N/A",
+            "mars": "N/A",
+            "position": "N/A",
+            "competitor": "N/A"
+        }
+    ],
+    "updates": [],
+    "snapshot": "17 Dec 2026",
+    "sources": {
+        "overall": "File1 / Customer Info and Game Plan 2027",
+        "market": "File2 / Game Info and Daily Updates (Mexico example)"
+    }
+}

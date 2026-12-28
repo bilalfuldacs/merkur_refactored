@@ -179,7 +179,7 @@ export default function ScoutEventsPage() {
                   </MenuItem>
                 ))}
               </AppTextField>
-              <AppButton onClick={() => void addEvent()} disabled={saving || draft.name.trim() === ''}>
+              <AppButton data-cy="scout-add-event" onClick={() => void addEvent()} disabled={saving || draft.name.trim() === ''}>
                 Add
               </AppButton>
             </Box>

@@ -141,6 +141,7 @@ export function TableRecords<T extends { ID: number }>({
               rows.map((row, index) => (
                 <TableRow
                   key={row.ID}
+                  data-cy={`table-row-${row.ID}`}
                   hover
                   tabIndex={onRowOpen ? 0 : undefined}
                   onClick={onRowOpen ? () => onRowOpen(row.ID) : undefined}
@@ -162,6 +163,7 @@ export function TableRecords<T extends { ID: number }>({
                   {visible.map((column) => (
                       <TableCell
                         key={column.key}
+                        data-cy={`table-cell-${row.ID}-${column.key}`}
                         sx={{
                           verticalAlign: 'top',
                           overflow: 'hidden',
@@ -185,6 +187,7 @@ export function TableRecords<T extends { ID: number }>({
       {lastPage > 1 ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
           <Pagination
+            data-cy="table-pagination"
             page={page}
             count={lastPage}
             onChange={(_event, next) => onPageChange(next)}

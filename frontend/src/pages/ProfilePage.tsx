@@ -501,12 +501,13 @@ export default function ProfilePage() {
                     {t('profile.access', 'Access')}
                   </Typography>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                    <AppButton size="small" startIcon={<LogoutOutlinedIcon />} onClick={() => void handleLogout()}>
+                    <AppButton size="small" data-cy="profile-logout" startIcon={<LogoutOutlinedIcon />} onClick={() => void handleLogout()}>
                       {t('profile.logout', 'Log out')}
                     </AppButton>
                     <AppButton
                       size="small"
                       color="secondary"
+                      data-cy="profile-change-password"
                       startIcon={<KeyOutlinedIcon />}
                       onClick={() => setPasswordOpen(true)}
                     >

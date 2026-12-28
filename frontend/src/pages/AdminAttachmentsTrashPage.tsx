@@ -133,7 +133,7 @@ export default function AdminAttachmentsTrashPage() {
         ) : (
           <>
             <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()} disabled={busy}>
+              <AppButton variant="outlined" color="inherit" data-cy="trash-refresh" onClick={() => void load()} disabled={busy}>
                 Refresh
               </AppButton>
               <AppButton

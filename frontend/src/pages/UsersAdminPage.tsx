@@ -311,6 +311,7 @@ export default function UsersAdminPage() {
           <>
             <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
               <TextField
+                data-cy="users-search"
                 size="small"
                 label="Search"
                 value={search}
@@ -318,6 +319,7 @@ export default function UsersAdminPage() {
                 sx={{ minWidth: 200 }}
               />
               <TextField
+                data-cy="users-active-filter"
                 select
                 size="small"
                 label="Active"
@@ -330,6 +332,7 @@ export default function UsersAdminPage() {
                 <MenuItem value="inactive">Inactive</MenuItem>
               </TextField>
               <TextField
+                data-cy="users-role-filter"
                 select
                 size="small"
                 label="Role"
@@ -344,10 +347,10 @@ export default function UsersAdminPage() {
                   </MenuItem>
                 ))}
               </TextField>
-              <AppButton variant="outlined" color="inherit" onClick={() => void load()}>
+              <AppButton variant="outlined" color="inherit" data-cy="users-refresh" onClick={() => void load()}>
                 Refresh
               </AppButton>
-              <AppButton onClick={openCreate}>New user</AppButton>
+              <AppButton data-cy="users-new" onClick={openCreate}>New user</AppButton>
             </Box>
 
             {message ? (
@@ -403,7 +406,7 @@ export default function UsersAdminPage() {
                             .join(' · ')}
                         </Box>
                         <Box component="td" sx={{ px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap' }}>
-                          <AppButton size="small" variant="outlined" color="inherit" sx={{ mr: 0.5 }} onClick={() => openEdit(item)}>
+                          <AppButton size="small" variant="outlined" color="inherit" data-cy={`users-edit-${item.ID}`} sx={{ mr: 0.5 }} onClick={() => openEdit(item)}>
                             Edit
                           </AppButton>
                           {item.active ? (
@@ -432,11 +435,12 @@ export default function UsersAdminPage() {
       </Box>
       <AppFooter />
 
-      <Dialog open={dialogOpen} onClose={closeDialog} fullWidth maxWidth="sm">
+      <Dialog open={dialogOpen} onClose={closeDialog} fullWidth maxWidth="sm" data-cy="users-dialog">
         <DialogTitle>{editing ? 'Edit user' : 'New user'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 1 }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 0.5 }}>
             <TextField
+              data-cy="users-firstname"
               size="small"
               label="First name"
               value={form.firstname}
@@ -444,6 +448,7 @@ export default function UsersAdminPage() {
               required
             />
             <TextField
+              data-cy="users-lastname"
               size="small"
               label="Last name"
               value={form.lastname}
@@ -451,6 +456,7 @@ export default function UsersAdminPage() {
               required
             />
             <TextField
+              data-cy="users-username"
               size="small"
               label="Username"
               value={form.username}
@@ -458,6 +464,7 @@ export default function UsersAdminPage() {
               required
             />
             <TextField
+              data-cy="users-initials"
               size="small"
               label="Initials"
               value={form.initials}
@@ -466,6 +473,7 @@ export default function UsersAdminPage() {
               required
             />
             <TextField
+              data-cy="users-password"
               size="small"
               type="password"
               label={editing ? 'Password (optional)' : 'Password'}
@@ -474,6 +482,7 @@ export default function UsersAdminPage() {
               required={!editing}
             />
             <TextField
+              data-cy="users-role"
               select
               size="small"
               label="Role"
@@ -488,6 +497,7 @@ export default function UsersAdminPage() {
               ))}
             </TextField>
             <TextField
+              data-cy="users-jobtitle"
               size="small"
               label="Job title"
               value={form.jobtitle}
@@ -517,10 +527,10 @@ export default function UsersAdminPage() {
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <AppButton variant="outlined" color="inherit" disabled={busy} onClick={closeDialog}>
+          <AppButton variant="outlined" color="inherit" data-cy="users-cancel" disabled={busy} onClick={closeDialog}>
             Cancel
           </AppButton>
-          <AppButton disabled={busy} onClick={() => void saveUser()}>
+          <AppButton data-cy="users-save" disabled={busy} onClick={() => void saveUser()}>
             {busy ? 'Saving…' : editing ? 'Save' : 'Create'}
           </AppButton>
         </DialogActions>

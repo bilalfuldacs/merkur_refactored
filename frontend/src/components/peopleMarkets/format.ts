@@ -12,17 +12,38 @@ export function marketTitle(market: { name_english?: string | null; name?: strin
   return market.name_english || market.name || `Market ${market.id ?? ''}`
 }
 
-export function formatUpdated(value: string | null | undefined): string | null {
+export function niceAgo(value: string | null | undefined): string | null {
   if (!value) {
     return null
   }
 
-  const date = new Date(value)
+  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'))
   if (Number.isNaN(date.getTime())) {
     return value
   }
 
-  return `Updated ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000))
+  if (seconds < 60) {
+    return `${seconds}s`
+  }
+  if (seconds < 3600) {
+    return `${Math.round(seconds / 60)}m`
+  }
+  if (seconds < 86400) {
+    return `${Math.round(seconds / 3600)}h`
+  }
+  if (seconds < 172800) {
+    return 'yesterday'
+  }
+  if (seconds < 604800) {
+    return date.toLocaleDateString('en-GB', { weekday: 'long' })
+  }
+  return date.toISOString().slice(0, 10)
+}
+
+export function formatUpdated(value: string | null | undefined): string | null {
+  const ago = niceAgo(value)
+  return ago ? `Updated ${ago}` : null
 }
 
 export function segmentLabel(segment: string | null | undefined): string {

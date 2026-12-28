@@ -97,6 +97,21 @@ class ProductPanoramaResource extends JsonResource
             ])->values()),
             'focus_groups_count' => $this->whenCounted('focusGroups'),
             'installations_count' => $this->whenCounted('installations'),
+            'focus_groups' => $this->whenLoaded('focusGroups', fn () => $this->focusGroups->map(fn ($group) => [
+                'ID' => $group->ID,
+                'jurisdiction' => $group->jurisdiction?->name_english ?: $group->jurisdiction?->name,
+                'start_date' => optional($group->start_date)?->format('Y-m-d'),
+            ])->values()),
+            'installations' => $this->whenLoaded('installations', fn () => $this->installations->map(fn ($installation) => [
+                'ID' => $installation->ID,
+                'name' => $installation->venue?->name
+                    ?: ($installation->jurisdiction?->name_english ?: $installation->jurisdiction?->name),
+                'first_install_date' => optional($installation->first_install_date)?->format('Y-m-d') ?? $installation->first_install_date,
+                'live' => (int) $installation->live,
+                'test' => (int) $installation->test,
+                'planned' => (int) $installation->planned,
+                'perf_rating' => $installation->perf_rating,
+            ])->values()),
         ];
     }
 

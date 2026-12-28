@@ -234,7 +234,7 @@ class PeopleMarketsService
             'flag' => $jurisdiction->flag,
             'segment' => $jurisdiction->segment,
             'cluster' => $land?->cluster ?? $online?->cluster,
-            'market_updated_at' => $updatedAt instanceof Carbon ? $updatedAt->toDateString() : null,
+            'market_updated_at' => $updatedAt instanceof Carbon ? $updatedAt->toDateTimeString() : null,
         ];
     }
 

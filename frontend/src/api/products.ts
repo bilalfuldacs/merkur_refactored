@@ -114,6 +114,16 @@ export type ProductVersion = {
   builds: ProductBuild[]
   focus_groups_count: number
   installations_count: number
+  focus_groups?: Array<{ ID: number; jurisdiction: string | null; start_date: string | null }>
+  installations?: Array<{
+    ID: number
+    name: string | null
+    first_install_date: string | null
+    live: number
+    test: number
+    planned: number
+    perf_rating: string | null
+  }>
 }
 
 export type ProductPanoramaResponse = {

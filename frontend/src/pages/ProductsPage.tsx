@@ -247,6 +247,7 @@ export default function ProductsPage() {
                   ))}
                 </ToggleButtonGroup>
                 <AppTextField
+                  dataCy="products-search"
                   value={filters.query}
                   onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))}
                   placeholder={t('search.versions', 'Search by version name')}
@@ -274,6 +275,7 @@ export default function ProductsPage() {
                   variant="outlined"
                   color="secondary"
                   size="small"
+                  data-cy="products-expand-all"
                   onClick={() => setExpandAll((current) => !current)}
                   sx={{ fontWeight: 700, ml: { md: 'auto' } }}
                 >
@@ -284,6 +286,7 @@ export default function ProductsPage() {
                     variant="outlined"
                     color="secondary"
                     size="small"
+                    data-cy="products-new-version"
                     startIcon={<AddOutlinedIcon />}
                     onClick={() => navigate(`${tableBrowsePath('versions')}?new=1`)}
                     sx={{ fontWeight: 700 }}
