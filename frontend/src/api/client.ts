@@ -1,6 +1,23 @@
 import { expireSession, getAccessToken } from './session'
 
-const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
+  const appBase = import.meta.env.BASE_URL.replace(/\/$/, '')
+
+  if (configured && configured !== '/api') {
+    return configured
+  }
+
+  // Production is served from /merkur_beta. On that host, /api hits the old
+  // site and /merkur_beta/api is not rewritten, but index.php/api reaches Laravel.
+  if (appBase) {
+    return `${appBase}/index.php/api`
+  }
+
+  return configured || '/api'
+}
+
+const apiBaseUrl = resolveApiBaseUrl()
 
 type LaravelErrorBody = {
   message?: string

@@ -8,6 +8,7 @@ import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
 import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
 import { getFieldTrialCatalog, getFieldTrialLookups, saveFieldTrialCatalog } from '@/api/fieldTrials'
 import { getTableRowHistory, uploadTableAsset } from '@/api'
 import type { TableHistoryRevision } from '@/api'
@@ -1181,7 +1182,8 @@ export default function FieldTrialsPage() {
   return (
     <PageBackground>
       <AppHeader variant="brand" />
-      <Box component="main" sx={{ flex: 1, px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 } }}>
+      <Box component="main" sx={{ flex: 1, px: { xs: 2, md: 3, lg: 4 }, py: { xs: 1.5, md: 2 } }}>
+        <Box sx={{ maxWidth: 1400, mx: 'auto', width: '100%' }}>
           <div className="ft ft-page" id="ft-app" data-cy="field-trials">
           <nav aria-label={t('common.breadcrumb', 'Breadcrumb')} className="ft-crumb small text-secondary mb-2">
             <button type="button" onClick={() => navigate(APP_PATHS.home)}><CrumbHome /></button>
@@ -1191,53 +1193,57 @@ export default function FieldTrialsPage() {
             <span>{t('pages.fieldTrials', 'Field Trials')}</span>
           </nav>
 
-          <div className="ft-hero p-4 mb-3 d-flex flex-wrap gap-3 align-items-end justify-content-between">
-            <div>
-              <div className="ft-kicker mb-2">Reports · Field Trials</div>
-              <h1 className="mb-2" id="ft-title">
-                <ScienceOutlinedIcon sx={{ color: 'var(--merkur-yellow)', mr: 1, verticalAlign: 'middle' }} />
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+            <Box>
+              <Typography
+                component="h1"
+                id="ft-title"
+                sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: { xs: 24, md: 30 }, lineHeight: 1.15, mb: 0.5 }}
+              >
+                <ScienceOutlinedIcon sx={{ color: 'merkur.pink', fontSize: 28 }} />
                 {labels[state.view]}
-              </h1>
-              <p className="mb-0 opacity-75" id="ft-subtitle">
+              </Typography>
+              <Typography color="text.secondary" id="ft-subtitle">
                 {state.view === 'overall'
                   ? 'Consolidated overview · source-based snapshot'
                   : state.view === 'upload'
                     ? 'Controlled import workflow · demonstration only'
                     : 'Explore markets, venues, games and planning'}
-              </p>
-            </div>
-            <div className="d-flex flex-column align-items-stretch align-items-md-end gap-2">
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'flex-start', md: 'flex-end' }, gap: 1 }}>
               <span className="ft-snapshot"><AccessTimeOutlinedIcon fontSize="inherit" /> Source snapshot · {SNAPSHOT.snapshot}</span>
-              <div className="d-flex flex-wrap gap-2 justify-content-md-end" id="ft-actions">
-                <button type="button" className="btn btn-warning btn-sm" data-cy="ft-add-market" onClick={() => openSetup('market')}>Add market</button>
+              <div className="d-flex flex-wrap gap-2" id="ft-actions">
+                <button type="button" className="btn btn-primary btn-sm" data-cy="ft-add-market" onClick={() => openSetup('market')}>Add market</button>
                 {state.view === 'market' ? (
                   <>
-                    <button type="button" className="btn btn-light btn-sm" data-cy="ft-add-partner" onClick={() => openSetup('partner')}>Add partner</button>
-                    <button type="button" className="btn btn-light btn-sm" data-cy="ft-add-venue" onClick={() => openSetup('venue')}>Add venue</button>
+                    <button type="button" className="btn btn-outline-secondary btn-sm" data-cy="ft-add-partner" onClick={() => openSetup('partner')}>Add partner</button>
+                    <button type="button" className="btn btn-outline-secondary btn-sm" data-cy="ft-add-venue" onClick={() => openSetup('venue')}>Add venue</button>
                   </>
                 ) : null}
               </div>
-              <div className="ft-switch d-flex flex-wrap" id="ft-views" role="tablist" aria-label="Field trial views">
-                {views.map(([id, icon, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    data-cy={`ft-view-${id}`}
-                    className={`btn btn-sm${state.view === id ? ' is-on' : ''}`}
-                    onClick={() => {
-                      if (id === 'game') {
-                        patch({ studioIndex: Math.max(0, studioTabs.indexOf('adp')), gameQuery: '' })
-                        setView('game', undefined, undefined, 'All')
-                      } else {
-                        setView(id)
-                      }
-                    }}
-                  >
-                    {icon} {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            </Box>
+          </Box>
+
+          <div className="ft-switch d-flex flex-wrap" id="ft-views" role="tablist" aria-label="Field trial views">
+            {views.map(([id, icon, label]) => (
+              <button
+                key={id}
+                type="button"
+                data-cy={`ft-view-${id}`}
+                className={`btn btn-sm${state.view === id ? ' is-on' : ''}`}
+                onClick={() => {
+                  if (id === 'game') {
+                    patch({ studioIndex: Math.max(0, studioTabs.indexOf('adp')), gameQuery: '' })
+                    setView('game', undefined, undefined, 'All')
+                  } else {
+                    setView(id)
+                  }
+                }}
+              >
+                {icon} {label}
+              </button>
+            ))}
           </div>
 
           <div id="ft-crumb" className="ft-crumb small text-secondary mb-2">
@@ -1475,6 +1481,7 @@ export default function FieldTrialsPage() {
 
           <p className="small text-secondary mt-3 mb-0">Market, partner, venue, PMM, installation counts, field-trial games and market insights come from the MERKUR database. Records added on this screen are stored in the database. N/A means unavailable or not reliably derivable.</p>
         </div>
+        </Box>
       </Box>
       <AppFooter />
 

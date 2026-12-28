@@ -1,4 +1,4 @@
-const CACHE = 'ice2027-shell-v1'
+const CACHE = 'ice2027-shell-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,7 +25,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api')) {
+  if (
+    url.origin !== self.location.origin
+    || url.pathname.startsWith('/api')
+    || url.pathname.includes('/api/')
+    || url.pathname.includes('/index.php/')
+  ) {
     return
   }
 

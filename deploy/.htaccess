@@ -1,5 +1,8 @@
 DirectoryIndex index.php index.html
 
+# Works even when mod_rewrite is unavailable.
+FallbackResource /merkur_beta/index.php
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /merkur_beta/
@@ -17,5 +20,5 @@ DirectoryIndex index.php index.html
 
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^ index.php [L,QSA]
+    RewriteRule ^ /merkur_beta/index.php [L,QSA]
 </IfModule>

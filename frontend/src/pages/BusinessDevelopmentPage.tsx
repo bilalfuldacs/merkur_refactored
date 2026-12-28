@@ -78,6 +78,33 @@ const crumbSx = {
   '&:hover': { textDecoration: 'underline' },
 } as const
 
+const pillGroupSx = {
+  gap: 1,
+  flexWrap: 'wrap',
+  '& .MuiToggleButtonGroup-grouped': {
+    borderRadius: '999px !important',
+    border: '1px solid !important',
+    mx: 0,
+  },
+} as const
+
+const pillSx = {
+  px: 1.5,
+  py: 0.75,
+  borderRadius: 999,
+  textTransform: 'none' as const,
+  fontWeight: 700,
+  bgcolor: 'common.white',
+  color: 'secondary.main',
+  borderColor: 'divider',
+  '&.Mui-selected': {
+    bgcolor: 'secondary.main',
+    color: 'common.white',
+    borderColor: 'secondary.main',
+    '&:hover': { bgcolor: 'secondary.main' },
+  },
+}
+
 const notes: Record<BdView, string> = {
   overview: 'Where MERKUR already sells, where a licence is possible, and where entry is out of scope.',
   markets: 'Every country in the portfolio, with the place types linked to it.',
@@ -435,80 +462,69 @@ export default function BusinessDevelopmentPage() {
   return (
     <PageBackground>
       <AppHeader variant="brand" />
-      <Box component="main" sx={{ flex: 1, px: { xs: 2, md: 4, lg: 6 }, py: { xs: 2, md: 3 } }}>
+      <Box component="main" sx={{ flex: 1, px: { xs: 2, md: 3, lg: 4 }, py: { xs: 1.5, md: 2 } }}>
         <Box sx={{ maxWidth: 1400, mx: 'auto', width: '100%' }}>
-          <Box component="nav" aria-label={t('common.breadcrumb', 'Breadcrumb')} sx={{ display: 'flex', gap: 1, mb: 1.5, fontSize: 14 }}>
+          <Box component="nav" aria-label={t('common.breadcrumb', 'Breadcrumb')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1, fontSize: 13 }}>
             <Box component="button" type="button" onClick={() => navigate(APP_PATHS.home)} sx={crumbSx}>
               <CrumbHome />
             </Box>
             <Box component="span" color="text.secondary">
               /
             </Box>
-            <Box component="span">{t('pages.businessDevelopment', 'Business Development')}</Box>
+            <Box component="button" type="button" onClick={() => navigate(APP_PATHS.reports)} sx={crumbSx}>
+              {t('pages.reports', 'Reports')}
+            </Box>
+            <Box component="span" color="text.secondary">
+              /
+            </Box>
+            <Box component="span">{t('pages.globalOverview', 'Global Overview')}</Box>
           </Box>
 
-          <Paper
-            elevation={0}
-            sx={{
-              p: { xs: 2.5, md: 3.5 },
-              mb: 3,
-              borderRadius: 3,
-              bgcolor: merkurColors.blue,
-              color: '#fff',
-              borderBottom: `5px solid ${merkurColors.pink}`,
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 2,
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-            }}
-          >
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 2 }}>
             <Box>
-              <Typography sx={{ display: 'inline-block', bgcolor: merkurColors.yellow, color: merkurColors.blue, px: 1, py: 0.25, borderRadius: 1, fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', mb: 1 }}>
-                Business Development
-              </Typography>
-              <Typography component="h1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: { xs: 28, md: 36 }, mb: 1 }}>
-                <PublicOutlinedIcon sx={{ color: merkurColors.yellow, fontSize: 34 }} />
+              <Typography component="h1" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, fontSize: { xs: 24, md: 30 }, lineHeight: 1.15, mb: 0.5 }}>
+                <PublicOutlinedIcon sx={{ color: 'merkur.pink', fontSize: 28 }} />
                 {t('pages.globalOverview', 'Global overview')}
               </Typography>
-              <Typography sx={{ opacity: 0.8 }}>{notes[view]}</Typography>
+              <Typography color="text.secondary">{notes[view]}</Typography>
             </Box>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-              {payload.mayEdit && view !== 'definitions' ? (
-                <Button
-                  variant="contained"
-                  startIcon={<AddIcon />}
-                  onClick={() => {
-                    setFormError(null)
-                    if (view === 'segments') {
-                      setSegmentTab('form')
-                      setSegmentForm({ name: '' })
-                      return
-                    }
-                    setMarketTab('form')
-                    setMarketForm(emptyMarketForm(payload))
-                  }}
-                  sx={{ bgcolor: merkurColors.yellow, color: merkurColors.blue, fontWeight: 800, '&:hover': { bgcolor: '#e6b800' } }}
-                >
-                  {view === 'segments' ? 'Add segment' : 'Add market'}
-                </Button>
-              ) : null}
-              <ToggleButtonGroup
-                exclusive
-                size="small"
-                value={view}
-                onChange={(_e, next: BdView | null) => {
-                  if (next) setView(next)
+            {payload.mayEdit && view !== 'definitions' ? (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => {
+                  setFormError(null)
+                  if (view === 'segments') {
+                    setSegmentTab('form')
+                    setSegmentForm({ name: '' })
+                    return
+                  }
+                  setMarketTab('form')
+                  setMarketForm(emptyMarketForm(payload))
                 }}
-                sx={{ bgcolor: 'rgba(0,0,0,0.2)', p: 0.25, borderRadius: 1.5, '& .MuiToggleButton-root': { color: '#fff', border: 0, textTransform: 'none', fontWeight: 700 } }}
+                sx={{ bgcolor: 'secondary.main', fontWeight: 800 }}
               >
-                <ToggleButton value="overview">Overview</ToggleButton>
-                <ToggleButton value="markets">Markets</ToggleButton>
-                <ToggleButton value="segments">Segments</ToggleButton>
-                <ToggleButton value="definitions">Definitions</ToggleButton>
-              </ToggleButtonGroup>
-            </Box>
-          </Paper>
+                {view === 'segments' ? 'Add segment' : 'Add market'}
+              </Button>
+            ) : null}
+          </Box>
+
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mb: 2 }}>
+            <ToggleButtonGroup
+              exclusive
+              value={view}
+              onChange={(_e, next: BdView | null) => {
+                if (next) setView(next)
+              }}
+              aria-label="Choose a view"
+              sx={pillGroupSx}
+            >
+              <ToggleButton value="overview" sx={pillSx}>Overview</ToggleButton>
+              <ToggleButton value="markets" sx={pillSx}>Markets</ToggleButton>
+              <ToggleButton value="segments" sx={pillSx}>Segments</ToggleButton>
+              <ToggleButton value="definitions" sx={pillSx}>Definitions</ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
 
           {view === 'overview' ? (
             <Box>
