@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { tableFromBrowsePath } from '@/config/tablePages'
 import { Navigate, createBrowserRouter, useLocation, useParams } from 'react-router-dom'
 import { PublicOnlyLayout, ProtectedLayout } from './layouts'
+import { routerBasename } from './basename'
 import { APP_PATHS } from './paths'
 import { RouteError } from './RouteError'
 import { CypressPageMarker } from '@/testing/CypressPageMarker'
@@ -83,7 +84,7 @@ function TableBrowseRoute() {
   return <TableBrowsePage key={name} table={name} />
 }
 
-const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
+const basename = routerBasename()
 
 export const router = createBrowserRouter(
   [

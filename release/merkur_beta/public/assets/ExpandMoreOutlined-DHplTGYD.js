@@ -1,1 +1,0 @@
-import{Ct as e,Ja as t}from"./index-B0-v1Jt5.js";var n=t(),r=e((0,n.jsx)(`path`,{d:`M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z`}),`ExpandMoreOutlined`);export{r as t};

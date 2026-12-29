@@ -1,8 +1,5 @@
 DirectoryIndex index.php index.html
 
-# Works even when mod_rewrite is unavailable.
-FallbackResource /merkur_beta/index.php
-
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /merkur_beta/
@@ -20,5 +17,8 @@ FallbackResource /merkur_beta/index.php
 
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^ /merkur_beta/index.php [L,QSA]
+    RewriteRule . index.php [L,QSA]
 </IfModule>
+
+# Refresh of /login, /field-trials, etc. must not use Apache's SSI 404 page.
+ErrorDocument 404 /merkur_beta/index.php

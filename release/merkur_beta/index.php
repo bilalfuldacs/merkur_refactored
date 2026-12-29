@@ -5,7 +5,8 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
-$uri = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+$originalPath = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+$uri = $originalPath;
 if (str_starts_with($uri, '/merkur_beta')) {
     $uri = substr($uri, strlen('/merkur_beta')) ?: '/';
 }
@@ -77,6 +78,18 @@ if (! $isApi && in_array($method, ['GET', 'HEAD'], true)) {
 
     $shell = __DIR__.'/public/index.html';
     if (is_file($shell)) {
+        // Pretty URLs like /merkur_beta/login 404 on this host. Send the browser
+        // to /merkur_beta/index.php/... which Apache already executes.
+        if (! str_contains($originalPath, '/index.php')) {
+            $rest = $uri === '/' ? '/' : $uri;
+            $target = '/merkur_beta/index.php'.($rest === '/' ? '/' : $rest);
+            if ($query) {
+                $target .= '?'.$query;
+            }
+            header('Location: '.$target, true, 302);
+            exit;
+        }
+
         header('Content-Type: text/html; charset=UTF-8');
         header('Content-Length: '.(string) filesize($shell));
         if ($method === 'GET') {
