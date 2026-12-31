@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 final class TableTagMapping
@@ -31,7 +30,7 @@ final class TableTagMapping
         }
 
         try {
-            $mapCols = Schema::getColumns($mappingTable);
+            $mapCols = SchemaMemo::getColumns($mappingTable);
         } catch (Throwable) {
             return null;
         }
@@ -51,8 +50,8 @@ final class TableTagMapping
         }
 
         $tagNameColumn = $tagMatches[2];
-        if (! Schema::hasColumn($tagsTable, $tagNameColumn)) {
-            $tagNameColumn = Schema::hasColumn($tagsTable, 'name') ? 'name' : 'ID';
+        if (! SchemaMemo::hasColumn($tagsTable, $tagNameColumn)) {
+            $tagNameColumn = SchemaMemo::hasColumn($tagsTable, 'name') ? 'name' : 'ID';
         }
 
         $masterColumn = (string) ($mapCols[3]['name'] ?? '');
@@ -82,18 +81,18 @@ final class TableTagMapping
         ];
         $candidate = $aliases[$name] ?? $name;
 
-        if (Schema::hasTable($candidate)) {
+        if (SchemaMemo::hasTable($candidate)) {
             return $candidate;
         }
 
         $lower = strtolower($candidate);
-        if ($lower !== $candidate && Schema::hasTable($lower)) {
+        if ($lower !== $candidate && SchemaMemo::hasTable($lower)) {
             return $lower;
         }
 
         if (str_ends_with($candidate, '_PVIEW')) {
             $base = substr($candidate, 0, -6);
-            if ($base !== '' && Schema::hasTable($base)) {
+            if ($base !== '' && SchemaMemo::hasTable($base)) {
                 return $base;
             }
         }

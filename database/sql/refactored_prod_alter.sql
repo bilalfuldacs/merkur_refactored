@@ -291,3 +291,46 @@ CREATE TABLE IF NOT EXISTS `field_trial_assets` (
   PRIMARY KEY (`ID`),
   KEY `idx_ft_assets_owner` (`owner_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Microsoft Authenticator / TOTP columns and recovery codes.
+ALTER TABLE `dynamic__users` ADD COLUMN IF NOT EXISTS `totp_secret` varchar(512) DEFAULT NULL COMMENT 'Encrypted TOTP secret' AFTER `password`;
+ALTER TABLE `dynamic__users` ADD COLUMN IF NOT EXISTS `totp_enabled` tinyint(1) NOT NULL DEFAULT 0 AFTER `totp_secret`;
+ALTER TABLE `dynamic__users` ADD COLUMN IF NOT EXISTS `totp_confirmed_at` datetime DEFAULT NULL AFTER `totp_enabled`;
+ALTER TABLE `dynamic__users` ADD COLUMN IF NOT EXISTS `totp_last_step` int(10) UNSIGNED DEFAULT NULL AFTER `totp_confirmed_at`;
+
+CREATE TABLE IF NOT EXISTS `dynamic__totp_recovery_codes` (
+  `ID` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_ID` int(10) UNSIGNED NOT NULL,
+  `code_hash` varchar(255) NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `idx_totp_recovery_user` (`user_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Speed up home dashboard and latest-changes sorts.
+CREATE INDEX IF NOT EXISTS `game_concepts_mod_date_index` ON `game_concepts` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `games_mod_date_index` ON `games` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `game_reuses_mod_date_index` ON `game_reuses` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `features_mod_date_index` ON `features` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `versions_mod_date_index` ON `versions` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `builds_mod_date_index` ON `builds` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `dongles_mod_date_index` ON `dongles` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `defects_mod_date_index` ON `defects` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `version_milestones_mod_date_index` ON `version_milestones` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `build_milestones_mod_date_index` ON `build_milestones` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `game_milestones_mod_date_index` ON `game_milestones` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `cabinets_mod_date_index` ON `cabinets` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `compatibilities_mod_date_index` ON `compatibilities` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `availabilities_mod_date_index` ON `availabilities` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `installations_mod_date_index` ON `installations` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `focus_groups_mod_date_index` ON `focus_groups` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `releases_mod_date_index` ON `releases` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `jurisdictions_mod_date_index` ON `jurisdictions` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `markets_landbased_mod_date_index` ON `markets_landbased` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `markets_online_mod_date_index` ON `markets_online` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `partners_mod_date_index` ON `partners` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `venues_mod_date_index` ON `venues` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `partner_activities_mod_date_index` ON `partner_activities` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `strat_domains_mod_date_index` ON `strat_domains` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `strat_components_mod_date_index` ON `strat_components` (`mod_date`);
+CREATE INDEX IF NOT EXISTS `stakes_jurisdictions_mod_date_index` ON `stakes_jurisdictions` (`mod_date`);

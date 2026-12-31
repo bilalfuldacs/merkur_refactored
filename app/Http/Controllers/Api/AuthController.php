@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\AuthenticatorService;
+use App\Services\AuthSessionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,6 +16,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly AuthSessionService $sessions,
+        private readonly AuthenticatorService $authenticator,
+    ) {}
+
     public function store(Request $request): JsonResponse
     {
         $credentials = $request->validate([
@@ -41,31 +48,15 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $token = $user->createToken('api')->plainTextToken;
-
-        // Keep at most a few concurrent API sessions per user.
-        // Use LIMIT (not bare OFFSET) so MariaDB accepts the query.
-        $keepIds = $user->tokens()->orderByDesc('id')->limit(4)->pluck('id');
-        $user->tokens()
-            ->whereNotIn('id', $keepIds)
-            ->delete();
-
-        try {
-            $user->logins()->create([
-                'when' => now(),
-                'IP' => $request->ip() ?? '0.0.0.0',
-                'agent' => Str::limit((string) $request->userAgent(), 512, ''),
+        if ($this->authenticator->isEnabled($user)) {
+            return response()->json([
+                'mfa_required' => true,
+                'mfa_ticket' => $this->authenticator->beginPendingLogin($user),
+                'expires_in' => AuthenticatorService::PENDING_TTL,
             ]);
-        } catch (\Throwable) {
-            // A failed login-history row must not block a valid sign-in.
         }
 
-        return response()->json([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'user' => new UserResource($user->load('role')),
-            'expires_in' => (int) config('sanctum.expiration', 480) * 60,
-        ]);
+        return response()->json($this->sessions->issue($user, $request));
     }
 
     public function show(Request $request): UserResource

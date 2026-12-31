@@ -4,8 +4,9 @@ namespace App\Services;
 
 use App\Models\ConfigTable;
 use App\Models\User;
+use App\Support\SchemaMemo;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class TablesCatalogService
@@ -17,6 +18,7 @@ class TablesCatalogService
     {
         $canEditItems = $user->canCreateUpdateItems();
         $canEditSystem = $user->isSuperuser();
+        $counts = $this->itemCounts();
 
         $rows = ConfigTable::query()
             ->whereNotNull('title')
@@ -53,8 +55,8 @@ class TablesCatalogService
                 'description' => $this->plainDescription((string) $config->short_description),
                 'color' => $config->color ?: '#E83181',
                 'icon' => $config->icon,
-                'item_count' => $this->itemCount($tableName),
-                'has_history' => (bool) $config->has_history || Schema::hasTable($tableName.'_history'),
+                'item_count' => $counts[$tableName] ?? $this->itemCount($tableName),
+                'has_history' => (bool) $config->has_history || SchemaMemo::hasTable($tableName.'_history'),
                 'is_system' => $isSystem,
                 'faded' => $faded,
                 'can_edit' => $isSystem ? $canEditSystem : $canEditItems,
@@ -76,9 +78,41 @@ class TablesCatalogService
         return html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
+    /**
+     * @return array<string, int>
+     */
+    private function itemCounts(): array
+    {
+        $cacheKey = 'tables-catalog:counts:'.SchemaMemo::generation();
+
+        try {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        } catch (Throwable) {
+            $cached = null;
+        }
+
+        $counts = [];
+        $tables = ConfigTable::query()->whereNotNull('title')->pluck('table');
+        foreach ($tables as $table) {
+            $name = (string) $table;
+            $counts[$name] = $this->itemCount($name);
+        }
+
+        try {
+            Cache::put($cacheKey, $counts, 60);
+        } catch (Throwable) {
+            // Live counts are still returned when cache writes fail.
+        }
+
+        return $counts;
+    }
+
     private function itemCount(string $table): int
     {
-        if (! $this->isSafeName($table) || ! Schema::hasTable($table)) {
+        if (! $this->isSafeName($table) || ! SchemaMemo::hasTable($table)) {
             return 0;
         }
 

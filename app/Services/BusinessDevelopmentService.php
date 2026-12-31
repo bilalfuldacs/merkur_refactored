@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class BusinessDevelopmentService
@@ -96,7 +96,7 @@ class BusinessDevelopmentService
 
     public function ready(): bool
     {
-        return Schema::hasTable('bd_markets');
+        return SchemaMemo::hasTable('bd_markets');
     }
 
     public function mayEdit(User $user): bool
@@ -154,7 +154,7 @@ class BusinessDevelopmentService
         }
 
         $jurisdictionIds = [];
-        if (Schema::hasTable('bd_market_jurisdictions')) {
+        if (SchemaMemo::hasTable('bd_market_jurisdictions')) {
             foreach (DB::table('bd_market_jurisdictions')->orderBy('jurisdiction_ID')->get(['market_ID', 'jurisdiction_ID']) as $row) {
                 $jurisdictionIds[(int) $row->market_ID][] = (int) $row->jurisdiction_ID;
             }
@@ -415,7 +415,7 @@ class BusinessDevelopmentService
 
     private function ensureJurisdictionLinks(): void
     {
-        if (! Schema::hasTable('bd_market_jurisdictions')) {
+        if (! SchemaMemo::hasTable('bd_market_jurisdictions')) {
             return;
         }
 
@@ -588,7 +588,7 @@ class BusinessDevelopmentService
      */
     private function jurisdictionRows(): array
     {
-        if (! Schema::hasTable('jurisdictions')) {
+        if (! SchemaMemo::hasTable('jurisdictions')) {
             return [];
         }
 
@@ -598,7 +598,7 @@ class BusinessDevelopmentService
         }
 
         $holders = [];
-        if (Schema::hasTable('bd_market_jurisdictions')) {
+        if (SchemaMemo::hasTable('bd_market_jurisdictions')) {
             foreach (DB::table('bd_market_jurisdictions')->get(['market_ID', 'jurisdiction_ID']) as $row) {
                 $holders[(int) $row->jurisdiction_ID] = (int) $row->market_ID;
             }

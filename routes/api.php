@@ -4,7 +4,10 @@ use App\Http\Controllers\Api\AdminAttachmentsTrashController;
 use App\Http\Controllers\Api\AdminOpsController;
 use App\Http\Controllers\Api\AdminTableHistoryController;
 use App\Http\Controllers\Api\AdminUserActivityController;
+use App\Http\Controllers\Api\AdminAuthenticatorController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AuthenticatorController;
+use App\Http\Controllers\Api\LoginMfaController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\CommunityCommentController;
 use App\Http\Controllers\Api\CommunityPostController;
@@ -56,6 +59,8 @@ Route::middleware('throttle:api')->group(function () {
 });
 
 Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:login');
+Route::post('/login/mfa', [LoginMfaController::class, 'store'])->middleware('throttle:login');
+Route::post('/login/mfa/cancel', [LoginMfaController::class, 'destroy'])->middleware('throttle:login');
 Route::post('/password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset');
 Route::get('/password/reset', [PasswordResetController::class, 'show'])->middleware('throttle:password-reset');
 Route::post('/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
@@ -79,6 +84,12 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/me/avatar', [AuthController::class, 'uploadAvatar']);
     Route::delete('/me/avatar', [AuthController::class, 'destroyAvatar']);
     Route::post('/logout', [AuthController::class, 'destroy']);
+    Route::get('/me/authenticator', [AuthenticatorController::class, 'show']);
+    Route::post('/me/authenticator/start', [AuthenticatorController::class, 'start']);
+    Route::post('/me/authenticator/cancel', [AuthenticatorController::class, 'cancel']);
+    Route::post('/me/authenticator/confirm', [AuthenticatorController::class, 'confirm']);
+    Route::post('/me/authenticator/disable', [AuthenticatorController::class, 'disable']);
+    Route::post('/me/authenticator/recovery', [AuthenticatorController::class, 'recovery']);
     Route::get('/people-markets', [PeopleMarketsController::class, 'index']);
     Route::get('/people-markets/report', [MarketReportController::class, 'show']);
     Route::get('/online-users', [OnlineUserController::class, 'index']);
@@ -231,6 +242,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('admin/table-history', [AdminTableHistoryController::class, 'index']);
     Route::post('admin/table-history/{table}', [AdminTableHistoryController::class, 'store'])
         ->where('table', '[A-Za-z_][A-Za-z0-9_]*');
+    Route::get('admin/authenticator', [AdminAuthenticatorController::class, 'index']);
+    Route::post('admin/authenticator/reset', [AdminAuthenticatorController::class, 'reset']);
     Route::get('admin/basic-stats', [AdminOpsController::class, 'stats']);
     Route::get('admin/active-users', [AdminOpsController::class, 'activeUsers']);
     Route::get('admin/referencing-constraints', [AdminOpsController::class, 'constraints']);

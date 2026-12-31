@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class FieldTrialLookupService
 {
@@ -14,7 +14,7 @@ class FieldTrialLookupService
     public function lookups(User $user): array
     {
         $allowed = $this->accessibleJurisdictionIds($user);
-        $hasMarketStatus = Schema::hasTable('markets_landbased') && Schema::hasColumn('markets_landbased', 'field_trial_status');
+        $hasMarketStatus = SchemaMemo::hasTable('markets_landbased') && SchemaMemo::hasColumn('markets_landbased', 'field_trial_status');
         $marketSelect = ['j.ID', 'j.name_english', 'j.iso3166', 'j.flag'];
         $marketQuery = DB::table('jurisdictions as j')
             ->where('j.segment', 'land-based')
@@ -22,7 +22,7 @@ class FieldTrialLookupService
             ->where('j.iso3166', 'not like', '(%')
             ->orderBy('j.name_english');
         $this->restrictJurisdictions($marketQuery, 'j.ID', $allowed);
-        if (Schema::hasTable('markets_landbased')) {
+        if (SchemaMemo::hasTable('markets_landbased')) {
             $marketQuery->leftJoin('markets_landbased as ml', 'ml.jurisdiction_ID', '=', 'j.ID');
             $marketSelect[] = 'ml.ID as market_ID';
             if ($hasMarketStatus) {
@@ -77,16 +77,16 @@ class FieldTrialLookupService
             'v.ID', 'v.name', 'v.city', 'v.street_address', 'v.partner_ID',
             'p.name as partner_name', 'v.jurisdiction_ID', 'j.name_english as market_name',
         ];
-        if (Schema::hasColumn('venues', 'total_machines')) {
+        if (SchemaMemo::hasColumn('venues', 'total_machines')) {
             $venueSelect[] = 'v.total_machines';
         }
-        if (Schema::hasColumn('venues', 'field_trial_status')) {
+        if (SchemaMemo::hasColumn('venues', 'field_trial_status')) {
             $venueSelect[] = 'v.field_trial_status';
         }
-        if (Schema::hasColumn('venues', 'trial_contact')) {
+        if (SchemaMemo::hasColumn('venues', 'trial_contact')) {
             $venueSelect[] = 'v.trial_contact';
         }
-        if (Schema::hasColumn('venues', 'field_trial_location')) {
+        if (SchemaMemo::hasColumn('venues', 'field_trial_location')) {
             $venueSelect[] = 'v.field_trial_location';
         }
 
@@ -159,7 +159,7 @@ class FieldTrialLookupService
      */
     private function games(): array
     {
-        if (! Schema::hasTable('games')) {
+        if (! SchemaMemo::hasTable('games')) {
             return [];
         }
 
@@ -167,19 +167,19 @@ class FieldTrialLookupService
         $games = [];
         $seen = [];
         $query = DB::table('games as g');
-        if (Schema::hasTable('versions')) {
+        if (SchemaMemo::hasTable('versions')) {
             $query->leftJoin('versions as v', 'v.ID', '=', 'g.version_from_ID');
         }
-        if (Schema::hasTable('game_concepts')) {
+        if (SchemaMemo::hasTable('game_concepts')) {
             $query->leftJoin('game_concepts as gc', 'gc.ID', '=', 'g.concept_ID');
         }
-        if (Schema::hasTable('platforms')) {
+        if (SchemaMemo::hasTable('platforms')) {
             $query->leftJoin('platforms as plat', 'plat.ID', '=', 'g.platform_ID');
         }
         $select = ['g.ID'];
-        $select[] = Schema::hasTable('versions') ? 'v.name as version_name' : DB::raw("'' as version_name");
-        $select[] = Schema::hasTable('game_concepts') ? 'gc.name as concept_name' : DB::raw("'' as concept_name");
-        $select[] = Schema::hasTable('platforms') ? 'plat.name as platform_name' : DB::raw("'' as platform_name");
+        $select[] = SchemaMemo::hasTable('versions') ? 'v.name as version_name' : DB::raw("'' as version_name");
+        $select[] = SchemaMemo::hasTable('game_concepts') ? 'gc.name as concept_name' : DB::raw("'' as concept_name");
+        $select[] = SchemaMemo::hasTable('platforms') ? 'plat.name as platform_name' : DB::raw("'' as platform_name");
 
         foreach ($query->get($select) as $row) {
             $concept = trim((string) ($row->concept_name ?? ''));
@@ -200,7 +200,7 @@ class FieldTrialLookupService
             }
         }
 
-        if (Schema::hasTable('versions')) {
+        if (SchemaMemo::hasTable('versions')) {
             foreach (DB::table('versions')->orderBy('name')->get(['ID', 'name']) as $row) {
                 $name = trim((string) $row->name);
                 if (! $this->isGameTitle($name) || isset($seen[strtolower($name)])) {
@@ -225,12 +225,12 @@ class FieldTrialLookupService
      */
     private function cabinets(): array
     {
-        if (! Schema::hasTable('cabinets')) {
+        if (! SchemaMemo::hasTable('cabinets')) {
             return [];
         }
 
         $select = ['ID', 'name'];
-        if (Schema::hasColumn('cabinets', 'form_factor')) {
+        if (SchemaMemo::hasColumn('cabinets', 'form_factor')) {
             $select[] = 'form_factor';
         }
 
@@ -259,17 +259,17 @@ class FieldTrialLookupService
      */
     private function venueInstallations(?array $allowed): array
     {
-        if (! Schema::hasTable('installations')) {
+        if (! SchemaMemo::hasTable('installations')) {
             return [];
         }
 
         $query = DB::table('installations as i')->whereNotNull('i.venue_ID');
         $this->restrictJurisdictions($query, 'i.jurisdiction_ID', $allowed);
-        if (Schema::hasTable('versions')) {
+        if (SchemaMemo::hasTable('versions')) {
             $query->leftJoin('versions as ver', 'ver.ID', '=', 'i.version_ID');
         }
         $select = ['i.venue_ID', 'i.live', 'i.test', 'i.planned', 'i.tech_rating'];
-        $select[] = Schema::hasTable('versions') ? 'ver.name as version_name' : DB::raw("'' as version_name");
+        $select[] = SchemaMemo::hasTable('versions') ? 'ver.name as version_name' : DB::raw("'' as version_name");
 
         $stats = [];
         foreach ($query->get($select) as $row) {
@@ -327,43 +327,43 @@ class FieldTrialLookupService
      */
     private function trialGames(?array $allowed): array
     {
-        if (! Schema::hasTable('field_trial_games')) {
+        if (! SchemaMemo::hasTable('field_trial_games')) {
             return [];
         }
 
         $gameNames = $this->gameNameMap();
         $statusNames = [];
-        if (Schema::hasTable('config__statuses')) {
+        if (SchemaMemo::hasTable('config__statuses')) {
             foreach (DB::table('config__statuses')->get(['ID', 'name']) as $row) {
                 $statusNames[(int) $row->ID] = trim((string) $row->name);
             }
         }
 
         $query = DB::table('field_trial_games as g')->orderBy('g.trial_date')->orderBy('g.ID');
-        if (Schema::hasTable('venues')) {
+        if (SchemaMemo::hasTable('venues')) {
             $query->leftJoin('venues as v', 'v.ID', '=', 'g.venue_ID');
             $this->restrictJurisdictions($query, 'v.jurisdiction_ID', $allowed);
         }
-        if (Schema::hasTable('cabinets')) {
+        if (SchemaMemo::hasTable('cabinets')) {
             $query->leftJoin('cabinets as c', 'c.ID', '=', 'g.cabinet_ID');
         }
         $select = [
             'g.ID', 'g.venue_ID', 'g.cabinet_ID', 'g.machine_count', 'g.trial_date',
             'g.general_status', 'g.status_update', 'g.mars_status', 'g.mars_status_update', 'g.remarks',
         ];
-        $select[] = Schema::hasTable('cabinets') ? 'c.name as cabinet_name' : DB::raw("'' as cabinet_name");
-        if (Schema::hasColumn('field_trial_games', 'game_ids')) {
+        $select[] = SchemaMemo::hasTable('cabinets') ? 'c.name as cabinet_name' : DB::raw("'' as cabinet_name");
+        if (SchemaMemo::hasColumn('field_trial_games', 'game_ids')) {
             $select[] = 'g.game_ids';
         }
-        if (Schema::hasColumn('field_trial_games', 'game_ID')) {
+        if (SchemaMemo::hasColumn('field_trial_games', 'game_ID')) {
             $select[] = 'g.game_ID';
         }
-        if (Schema::hasColumn('field_trial_games', 'concept_ID')) {
+        if (SchemaMemo::hasColumn('field_trial_games', 'concept_ID')) {
             $select[] = 'g.concept_ID';
         }
 
         $conceptNames = [];
-        if (Schema::hasTable('game_concepts')) {
+        if (SchemaMemo::hasTable('game_concepts')) {
             foreach (DB::table('game_concepts')->get(['ID', 'name']) as $row) {
                 $conceptNames[(int) $row->ID] = trim((string) $row->name);
             }
@@ -417,11 +417,11 @@ class FieldTrialLookupService
      */
     private function marketFacts(?array $allowed): array
     {
-        if (! Schema::hasTable('markets_landbased')) {
+        if (! SchemaMemo::hasTable('markets_landbased')) {
             return [];
         }
 
-        $hasStatus = Schema::hasColumn('markets_landbased', 'field_trial_status');
+        $hasStatus = SchemaMemo::hasColumn('markets_landbased', 'field_trial_status');
         $select = [
             'j.name_english as market_name', 'ml.notes', 'ml.immediate', 'ml.medium_term', 'ml.opportunities',
             'ml.top_competitors', 'ml.top_games', 'ml.top_games_comment', 'ml.key_perf_metrics', 'ml.key_perf_metrics_comment',
@@ -461,7 +461,7 @@ class FieldTrialLookupService
      */
     private function updates(?array $allowed): array
     {
-        if (! Schema::hasTable('field_trial_updates')) {
+        if (! SchemaMemo::hasTable('field_trial_updates')) {
             return [];
         }
 
@@ -505,19 +505,19 @@ class FieldTrialLookupService
         foreach ($this->games() as $game) {
             $names[$game['id']] = $game['name'];
         }
-        if (! Schema::hasTable('games')) {
+        if (! SchemaMemo::hasTable('games')) {
             return $names;
         }
         $query = DB::table('games as g');
-        if (Schema::hasTable('versions')) {
+        if (SchemaMemo::hasTable('versions')) {
             $query->leftJoin('versions as v', 'v.ID', '=', 'g.version_from_ID');
         }
-        if (Schema::hasTable('game_concepts')) {
+        if (SchemaMemo::hasTable('game_concepts')) {
             $query->leftJoin('game_concepts as gc', 'gc.ID', '=', 'g.concept_ID');
         }
         $select = ['g.ID'];
-        $select[] = Schema::hasTable('versions') ? 'v.name as version_name' : DB::raw("'' as version_name");
-        $select[] = Schema::hasTable('game_concepts') ? 'gc.name as concept_name' : DB::raw("'' as concept_name");
+        $select[] = SchemaMemo::hasTable('versions') ? 'v.name as version_name' : DB::raw("'' as version_name");
+        $select[] = SchemaMemo::hasTable('game_concepts') ? 'gc.name as concept_name' : DB::raw("'' as concept_name");
         foreach ($query->get($select) as $row) {
             $concept = trim((string) ($row->concept_name ?? ''));
             $version = trim((string) ($row->version_name ?? ''));

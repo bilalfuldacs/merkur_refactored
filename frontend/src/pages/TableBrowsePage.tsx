@@ -190,14 +190,15 @@ export function TableBrowsePage({ table }: { table: string }) {
     }
   }, [schema, creating, config.path, navigate, searchQuery])
 
-  // Effect 4: Fetches table rows whenever page, search query, filters, or listEpoch change
+  // Effect 4: Fetches table rows whenever page, search query, filters, or listEpoch change.
+  // The first page can load with backend defaults while the schema is still arriving.
   useEffect(() => {
-    if (!applied) {
+    if (schema && !applied) {
       return
     }
 
     let cancelled = false
-    const query = toListQuery(applied)
+    const query = applied ? toListQuery(applied) : { per_page: 25 }
 
     void getTableRows(config.listPath, {
       page,
@@ -220,7 +221,7 @@ export function TableBrowsePage({ table }: { table: string }) {
     return () => {
       cancelled = true
     }
-  }, [applied, config.listPath, page, searchQuery, listEpoch])
+  }, [applied, schema, config.listPath, page, searchQuery, listEpoch])
 
   // -------------------------------------------------------------
   // HANDLER FUNCTIONS

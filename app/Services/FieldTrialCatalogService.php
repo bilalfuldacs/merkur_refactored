@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -163,16 +164,17 @@ class FieldTrialCatalogService
 
     public function ensureTables(): void
     {
-        if (! Schema::hasTable('field_trial_catalog')) {
+        if (! SchemaMemo::hasTable('field_trial_catalog')) {
             Schema::create('field_trial_catalog', function (Blueprint $table) {
                 $table->unsignedInteger('ID')->primary();
                 $table->longText('payload');
                 $table->unsignedInteger('mod_by')->nullable();
                 $table->timestamp('mod_date')->useCurrent()->useCurrentOnUpdate();
             });
+            SchemaMemo::flush('field_trial_catalog');
         }
 
-        if (! Schema::hasTable('field_trial_assets')) {
+        if (! SchemaMemo::hasTable('field_trial_assets')) {
             Schema::create('field_trial_assets', function (Blueprint $table) {
                 $table->increments('ID');
                 $table->string('owner_key', 191);
@@ -184,6 +186,7 @@ class FieldTrialCatalogService
                 $table->timestamp('uploaded_at')->useCurrent();
                 $table->index('owner_key', 'idx_ft_assets_owner');
             });
+            SchemaMemo::flush('field_trial_assets');
         }
     }
 
@@ -244,7 +247,7 @@ class FieldTrialCatalogService
      */
     private function writeMarketStatuses(array $catalog): void
     {
-        if (! Schema::hasTable('markets_landbased') || ! Schema::hasColumn('markets_landbased', 'field_trial_status')) {
+        if (! SchemaMemo::hasTable('markets_landbased') || ! SchemaMemo::hasColumn('markets_landbased', 'field_trial_status')) {
             return;
         }
 

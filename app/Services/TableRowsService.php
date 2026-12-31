@@ -8,6 +8,7 @@ use App\Models\MarketLandbased;
 use App\Models\MarketOnline;
 use App\Models\TableViewRecord;
 use App\Models\User;
+use App\Support\SchemaMemo;
 use App\Support\TableResourceBinding;
 use App\Support\TableResourceMap;
 use App\Support\TableViewQuery;
@@ -19,7 +20,6 @@ use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class TableRowsService
@@ -61,7 +61,7 @@ class TableRowsService
     {
         $view = $this->schema->payload($table, $user);
         $source = (string) ($view['source'] ?? '');
-        if ($source === '' || ! Schema::hasTable($source)) {
+        if ($source === '' || ! SchemaMemo::hasTable($source)) {
             throw new InvalidArgumentException('Unknown table.');
         }
 
@@ -104,7 +104,7 @@ class TableRowsService
 
         $query = $model->newQuery()->select($source.'.*');
         $this->applyVisibility($query, $source, $user);
-        if (Schema::hasColumn($source, 'mod_date')) {
+        if (SchemaMemo::hasColumn($source, 'mod_date')) {
             $query->orderByDesc($source.'.mod_date');
         } else {
             $query->orderByDesc($source.'.ID');
@@ -194,7 +194,7 @@ class TableRowsService
     {
         $view = $this->schema->payload($table, $user);
         $source = (string) ($view['source'] ?? '');
-        if ($source === '' || ! Schema::hasTable($source)) {
+        if ($source === '' || ! SchemaMemo::hasTable($source)) {
             throw new InvalidArgumentException('Unknown table.');
         }
 
@@ -378,10 +378,10 @@ class TableRowsService
             if (! $this->isSafeTable($refTable) || ! $this->isSafeColumn($refColumn) || ! $this->isSafeColumn($infoColumn)) {
                 continue;
             }
-            if (! Schema::hasTable($refTable) || ! Schema::hasColumn($refTable, $refColumn) || ! Schema::hasColumn($refTable, 'ID')) {
+            if (! SchemaMemo::hasTable($refTable) || ! SchemaMemo::hasColumn($refTable, $refColumn) || ! SchemaMemo::hasColumn($refTable, 'ID')) {
                 continue;
             }
-            $labelColumn = Schema::hasColumn($refTable, $infoColumn) ? $infoColumn : 'ID';
+            $labelColumn = SchemaMemo::hasColumn($refTable, $infoColumn) ? $infoColumn : 'ID';
             $select = $labelColumn === 'ID' ? ['ID'] : ['ID', $labelColumn];
             $rows = DB::table($refTable)
                 ->select($select)
@@ -419,15 +419,15 @@ class TableRowsService
             $key = (string) ($column['key'] ?? '');
             $relatedTable = (string) ($column['related_table'] ?? '');
             $display = (string) ($column['related_display'] ?? 'name');
-            if ($key === '' || ! $this->isSafeTable($relatedTable) || ! Schema::hasTable($relatedTable)) {
+            if ($key === '' || ! $this->isSafeTable($relatedTable) || ! SchemaMemo::hasTable($relatedTable)) {
                 continue;
             }
 
-            $labelColumn = Schema::hasColumn($relatedTable, $display)
+            $labelColumn = SchemaMemo::hasColumn($relatedTable, $display)
                 ? $display
-                : (Schema::hasColumn($relatedTable, 'name') ? 'name' : 'ID');
+                : (SchemaMemo::hasColumn($relatedTable, 'name') ? 'name' : 'ID');
             $orderColumn = $column['sort_join']['column'] ?? $labelColumn;
-            if (! is_string($orderColumn) || ! Schema::hasColumn($relatedTable, $orderColumn)) {
+            if (! is_string($orderColumn) || ! SchemaMemo::hasColumn($relatedTable, $orderColumn)) {
                 $orderColumn = $labelColumn;
             }
 
@@ -641,10 +641,10 @@ class TableRowsService
 
     private function touchEditor(Model $model, User $user, string $table): void
     {
-        if (Schema::hasColumn($table, 'mod_by')) {
+        if (SchemaMemo::hasColumn($table, 'mod_by')) {
             $model->setAttribute('mod_by', $user->ID);
         }
-        if (Schema::hasColumn($table, 'mod_date')) {
+        if (SchemaMemo::hasColumn($table, 'mod_date')) {
             $model->setAttribute('mod_date', now());
         }
     }
@@ -784,7 +784,7 @@ class TableRowsService
     {
         $view = $this->schema->payload($table, $user);
         $source = (string) ($view['source'] ?? '');
-        if ($source === '' || ! Schema::hasTable($source)) {
+        if ($source === '' || ! SchemaMemo::hasTable($source)) {
             throw new InvalidArgumentException('Unknown table.');
         }
 
@@ -864,7 +864,7 @@ class TableRowsService
                 }
 
                 $relatedTable = (string) ($join['table'] ?? '');
-                if (! $this->isSafeTable($relatedTable) || ! Schema::hasTable($relatedTable)) {
+                if (! $this->isSafeTable($relatedTable) || ! SchemaMemo::hasTable($relatedTable)) {
                     continue;
                 }
 
@@ -919,7 +919,7 @@ class TableRowsService
             }
 
             $relatedTable = (string) ($join['table'] ?? '');
-            if (! $this->isSafeTable($relatedTable) || ! Schema::hasTable($relatedTable)) {
+            if (! $this->isSafeTable($relatedTable) || ! SchemaMemo::hasTable($relatedTable)) {
                 continue;
             }
 
@@ -985,7 +985,7 @@ class TableRowsService
             }
         }
 
-        if ($ids === [] || ! Schema::hasTable('dynamic__users')) {
+        if ($ids === [] || ! SchemaMemo::hasTable('dynamic__users')) {
             return [];
         }
 
@@ -1088,7 +1088,7 @@ class TableRowsService
 
             $columns = array_values(array_filter(
                 ['ID', ...self::RELATED_DISPLAY_COLUMNS],
-                fn (string $column): bool => Schema::hasColumn($table, $column),
+                fn (string $column): bool => SchemaMemo::hasColumn($table, $column),
             ));
 
             DB::table($table)
@@ -1135,7 +1135,7 @@ class TableRowsService
     {
         return array_values(array_filter(
             self::RELATED_SEARCH_COLUMNS,
-            fn (string $column): bool => Schema::hasColumn($table, $column),
+            fn (string $column): bool => SchemaMemo::hasColumn($table, $column),
         ));
     }
 
@@ -1226,8 +1226,8 @@ class TableRowsService
                 || ! $this->isSafeTable($map['tagsTable'])
                 || ! $this->isSafeColumn($map['masterColumn'])
                 || ! $this->isSafeColumn($map['tagColumn'])
-                || ! Schema::hasTable($map['mappingTable'])
-                || ! Schema::hasTable($map['tagsTable'])
+                || ! SchemaMemo::hasTable($map['mappingTable'])
+                || ! SchemaMemo::hasTable($map['tagsTable'])
             ) {
                 continue;
             }
@@ -1258,10 +1258,10 @@ class TableRowsService
                     $map['masterColumn'] => $masterId,
                     $map['tagColumn'] => $tagId,
                 ];
-                if (Schema::hasColumn($map['mappingTable'], 'mod_by')) {
+                if (SchemaMemo::hasColumn($map['mappingTable'], 'mod_by')) {
                     $row['mod_by'] = $user->ID;
                 }
-                if (Schema::hasColumn($map['mappingTable'], 'mod_date')) {
+                if (SchemaMemo::hasColumn($map['mappingTable'], 'mod_date')) {
                     $row['mod_date'] = now();
                 }
 
@@ -1283,6 +1283,7 @@ class TableRowsService
         foreach ($value as $item) {
             if (is_numeric($item)) {
                 $ids[] = (int) $item;
+
                 continue;
             }
             if (is_array($item)) {
@@ -1304,7 +1305,7 @@ class TableRowsService
     {
         $table = $mapping['tagsTable'];
         $labelColumn = $mapping['tagNameColumn'];
-        if (! $this->isSafeTable($table) || ! Schema::hasTable($table) || ! Schema::hasColumn($table, $labelColumn)) {
+        if (! $this->isSafeTable($table) || ! SchemaMemo::hasTable($table) || ! SchemaMemo::hasColumn($table, $labelColumn)) {
             return [];
         }
 
@@ -1359,8 +1360,8 @@ class TableRowsService
             if (
                 ! $this->isSafeTable((string) $mapping['mappingTable'])
                 || ! $this->isSafeTable((string) $mapping['tagsTable'])
-                || ! Schema::hasTable((string) $mapping['mappingTable'])
-                || ! Schema::hasTable((string) $mapping['tagsTable'])
+                || ! SchemaMemo::hasTable((string) $mapping['mappingTable'])
+                || ! SchemaMemo::hasTable((string) $mapping['tagsTable'])
             ) {
                 continue;
             }

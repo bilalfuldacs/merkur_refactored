@@ -8,10 +8,10 @@ use App\Models\MarketOnline;
 use App\Models\PartnerActivity;
 use App\Models\StakeJurisdiction;
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class MarketReportService
@@ -435,7 +435,7 @@ class MarketReportService
      */
     private function keyCustomers(int $jurisdictionId): array
     {
-        if (! Schema::hasTable('partner_activities')) {
+        if (! SchemaMemo::hasTable('partner_activities')) {
             return [];
         }
 
@@ -469,7 +469,7 @@ class MarketReportService
             'totals' => ['live' => 0, 'test' => 0, 'planned' => 0, 'records' => 0],
             'versions' => [],
         ];
-        if (! Schema::hasTable('installations') || ! Schema::hasTable('versions')) {
+        if (! SchemaMemo::hasTable('installations') || ! SchemaMemo::hasTable('versions')) {
             return $empty;
         }
 
@@ -577,7 +577,7 @@ class MarketReportService
     {
         $payload = ['available' => [], 'intent' => [], 'no_intent' => []];
         $groups = ['availability' => 'available', 'intent' => 'intent', 'no intent' => 'no_intent'];
-        if (! Schema::hasTable('availabilities') || ! Schema::hasTable('versions')) {
+        if (! SchemaMemo::hasTable('availabilities') || ! SchemaMemo::hasTable('versions')) {
             return $payload;
         }
 
@@ -654,7 +654,7 @@ class MarketReportService
      */
     private function tableChange(string $table, int $jurisdictionId): ?array
     {
-        if (! Schema::hasTable($table)) {
+        if (! SchemaMemo::hasTable($table)) {
             return null;
         }
 

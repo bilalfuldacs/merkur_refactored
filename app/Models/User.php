@@ -21,6 +21,10 @@ use Laravel\Sanctum\HasApiTokens;
     'prefix',
     'username',
     'password',
+    'totp_secret',
+    'totp_enabled',
+    'totp_confirmed_at',
+    'totp_last_step',
     'bcolor',
     'color',
     'role_ID',
@@ -33,7 +37,7 @@ use Laravel\Sanctum\HasApiTokens;
     'last_ads_mail_timestamp',
     'iceattendent2027',
 ])]
-#[Hidden(['password'])]
+#[Hidden(['password', 'totp_secret'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -58,6 +62,9 @@ class User extends Authenticatable
         return [
             'active' => 'boolean',
             'beta' => 'boolean',
+            'totp_enabled' => 'boolean',
+            'totp_confirmed_at' => 'datetime',
+            'totp_last_step' => 'integer',
             'decolorize_avatars' => 'boolean',
             'iceattendent2027' => 'boolean',
             'birthday' => 'date',

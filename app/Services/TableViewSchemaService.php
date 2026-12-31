@@ -7,11 +7,13 @@ use App\Models\ConfigTableViewPreset;
 use App\Models\MatrixTemplate;
 use App\Models\User;
 use App\Support\NiceFieldName;
+use App\Support\SchemaMemo;
 use App\Support\TableResourceMap;
 use App\Support\TableTagMapping;
 use App\Support\TableViewQuery;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
+use Throwable;
 
 class TableViewSchemaService
 {
@@ -21,6 +23,32 @@ class TableViewSchemaService
      * @return array<string, mixed>
      */
     public function payload(string $table, User $user): array
+    {
+        $cacheKey = $this->payloadCacheKey($table, $user);
+        try {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        } catch (Throwable) {
+            $cached = null;
+        }
+
+        $payload = $this->buildPayload($table, $user);
+
+        try {
+            Cache::put($cacheKey, $payload, 300);
+        } catch (Throwable) {
+            // The live schema payload is still returned when cache writes fail.
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildPayload(string $table, User $user): array
     {
         if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
             throw new InvalidArgumentException('Unknown table.');
@@ -84,7 +112,7 @@ class TableViewSchemaService
             'item_name' => $config->item_name,
             'default_view_name' => $config->default_view_name ?: 'Default',
             'link_column' => $config->link_column,
-            'has_history' => (bool) $config->has_history || Schema::hasTable($tableName.'_history'),
+            'has_history' => (bool) $config->has_history || SchemaMemo::hasTable($tableName.'_history'),
             'icon' => $config->icon,
             'color' => $config->color ?: '#E83181',
             'infobox' => (string) $config->infobox,
@@ -122,7 +150,7 @@ class TableViewSchemaService
         $columns = [];
         $usedAliases = [];
 
-        foreach (Schema::getColumns($source) as $column) {
+        foreach (SchemaMemo::getColumns($source) as $column) {
             $key = (string) $column['name'];
             $comment = (string) ($column['comment'] ?? '');
             $flags = $this->flags($comment);
@@ -255,7 +283,7 @@ class TableViewSchemaService
      */
     private function viewPresets(ConfigTable $config): array
     {
-        if (! Schema::hasTable('config__table-view-presets')) {
+        if (! SchemaMemo::hasTable('config__table-view-presets')) {
             return [];
         }
 
@@ -277,15 +305,15 @@ class TableViewSchemaService
     private function joinColumn(array $foreign, string $relatedTable): string
     {
         $preferred = $foreign['sort_column'];
-        if (is_string($preferred) && $preferred !== '' && Schema::hasColumn($relatedTable, $preferred)) {
+        if (is_string($preferred) && $preferred !== '' && SchemaMemo::hasColumn($relatedTable, $preferred)) {
             return $preferred;
         }
 
-        if (Schema::hasColumn($relatedTable, $foreign['column'])) {
+        if (SchemaMemo::hasColumn($relatedTable, $foreign['column'])) {
             return $foreign['column'];
         }
 
-        return Schema::hasColumn($relatedTable, 'name') ? 'name' : 'ID';
+        return SchemaMemo::hasColumn($relatedTable, 'name') ? 'name' : 'ID';
     }
 
     private function resolveTableName(string $name): ?string
@@ -329,7 +357,7 @@ class TableViewSchemaService
      */
     private function activeMatrixColumns(string $table): array
     {
-        if ($table === '' || ! Schema::hasTable('matrix_templates')) {
+        if ($table === '' || ! SchemaMemo::hasTable('matrix_templates')) {
             return [];
         }
 
@@ -471,5 +499,18 @@ class TableViewSchemaService
         }
 
         return null;
+    }
+
+    private function payloadCacheKey(string $table, User $user): string
+    {
+        return implode(':', [
+            'table-view',
+            SchemaMemo::generation(),
+            $table,
+            $user->canUseTlpRed() ? '1' : '0',
+            $user->isSuperuser() ? '1' : '0',
+            $user->canCreateUpdateItems() ? '1' : '0',
+            $user->canDeleteItems() ? '1' : '0',
+        ]);
     }
 }

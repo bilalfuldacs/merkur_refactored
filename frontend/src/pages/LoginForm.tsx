@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import MailOutlinedIcon from '@mui/icons-material/MailOutlined'
+import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Stack from '@mui/material/Stack'
@@ -17,7 +18,7 @@ const credentialsMaxLength = 50
 
 export function LoginForm() {
   const { navigate } = useAppPath()
-  const { signIn } = useAuth()
+  const { signIn, completeMfaSignIn, cancelMfaSignIn } = useAuth()
   const { t } = useI18n()
 
   function getErrorMessage(error: unknown): string {
@@ -29,14 +30,17 @@ export function LoginForm() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [mfaTicket, setMfaTicket] = useState<string | null>(null)
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const emailError = hasAttemptedSubmit && email.trim() === ''
   const passwordError = hasAttemptedSubmit && password.trim() === ''
+  const codeError = hasAttemptedSubmit && code.trim() === ''
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setHasAttemptedSubmit(true)
     setFormError(null)
@@ -47,9 +51,13 @@ export function LoginForm() {
     }
 
     setIsSubmitting(true)
-
     try {
-      await signIn({ username, password })
+      const challenge = await signIn({ username, password })
+      if (challenge) {
+        setMfaTicket(challenge.mfa_ticket)
+        setHasAttemptedSubmit(false)
+        setCode('')
+      }
     } catch (error) {
       setFormError(getErrorMessage(error))
     } finally {
@@ -57,9 +65,106 @@ export function LoginForm() {
     }
   }
 
+  async function handleMfaSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setHasAttemptedSubmit(true)
+    setFormError(null)
+    if (!mfaTicket || code.trim() === '') {
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await completeMfaSignIn(mfaTicket, code.trim())
+    } catch (error) {
+      const locked = error instanceof ApiError && error.status === 401
+      setFormError(getErrorMessage(error))
+      if (locked) {
+        setMfaTicket(null)
+        setPassword('')
+        setCode('')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleCancelMfa() {
+    if (mfaTicket) {
+      await cancelMfaSignIn(mfaTicket)
+    }
+    setMfaTicket(null)
+    setCode('')
+    setPassword('')
+    setFormError(null)
+    setHasAttemptedSubmit(false)
+  }
+
+  if (mfaTicket) {
+    return (
+      <AppCard accent>
+        <Stack component="form" onSubmit={handleMfaSubmit} spacing={2.5} noValidate data-cy="login-mfa-form">
+          <Stack spacing={0.5} sx={{ mb: 1, textAlign: 'center' }}>
+            <Typography variant="h5" component="h1" sx={{ fontWeight: 800 }}>
+              {t('login.mfaTitle', 'Authenticator code')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t('login.mfaSubtitle', 'Open Microsoft Authenticator and enter the 6-digit code')}
+            </Typography>
+          </Stack>
+
+          {formError ? (
+            <Alert severity="error" variant="outlined" data-cy="login-error">
+              {formError}
+            </Alert>
+          ) : null}
+
+          <AppTextField
+            dataCy="login-mfa-code"
+            name="code"
+            autoComplete="one-time-code"
+            label={t('login.mfaCode', '6-digit code or recovery code')}
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value)
+              setFormError(null)
+            }}
+            error={codeError}
+            helperText={codeError ? t('login.mfaCodeRequired', 'Please enter the authenticator code.') : ' '}
+            disabled={isSubmitting}
+            startIcon={<ShieldOutlinedIcon fontSize="small" />}
+            slotProps={{
+              htmlInput: { maxLength: 20, inputMode: 'text' },
+            }}
+          />
+
+          <AppButton type="submit" fullWidth loading={isSubmitting} endIcon={<ArrowForwardIcon />} data-cy="login-mfa-submit">
+            {t('login.mfaVerify', 'Verify')}
+          </AppButton>
+
+          <Typography variant="body2" sx={{ textAlign: 'center' }}>
+            <Box
+              component="button"
+              type="button"
+              data-cy="login-mfa-cancel"
+              onClick={() => void handleCancelMfa()}
+              sx={{ border: 0, p: 0, bgcolor: 'transparent', color: 'info.main', cursor: 'pointer', font: 'inherit', '&:hover': { textDecoration: 'underline' } }}
+            >
+              {t('login.mfaCancel', 'Cancel and use a different account')}
+            </Box>
+          </Typography>
+
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+            {t('login.mfaRecoveryHint', 'Lost your phone? Enter one of your recovery codes instead.')}
+          </Typography>
+        </Stack>
+      </AppCard>
+    )
+  }
+
   return (
     <AppCard accent>
-      <Stack component="form" onSubmit={handleSubmit} spacing={2.5} noValidate data-cy="login-form">
+      <Stack component="form" onSubmit={handlePasswordSubmit} spacing={2.5} noValidate data-cy="login-form">
         <Stack spacing={0.5} sx={{ mb: 1, textAlign: 'center' }}>
           <Typography variant="h5" component="h1" sx={{ fontWeight: 800 }}>
             {t('login.title', 'Sign in to continue')}

@@ -91,7 +91,7 @@ class TranslationController extends Controller
         return response()->json([
             'locale' => $locale,
             'messages' => $messages,
-        ]);
+        ])->header('Cache-Control', 'public, max-age=3600');
     }
 
     /**

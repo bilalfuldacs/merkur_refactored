@@ -38,6 +38,7 @@ export function setStoredUser(user: unknown | null): void {
 export function clearSession(): void {
   clearAccessToken()
   setStoredUser(null)
+  void import('./cache').then((module) => module.clearApiCache())
 }
 
 const sessionExpiredEvent = 'merkur:session-expired'

@@ -1,5 +1,18 @@
-export { ApiError, apiFile, apiRequest, downloadApiFile, downloadApiFilePost, isNetworkError, openApiPdf, subscribeLoading } from './client'
-export { changeMyPassword, checkPasswordResetToken, completePasswordReset, deleteMyAvatar, getMe, getMyProfile, login, logout, requestPasswordReset, updateMyPreferences, uploadMyAvatar } from './auth'
+export { ApiError, apiFile, apiRequest, clearApiCache, downloadApiFile, downloadApiFilePost, getApiBaseUrl, isNetworkError, openApiPdf, subscribeLoading } from './client'
+export { changeMyPassword, checkPasswordResetToken, completePasswordReset, deleteMyAvatar, getMe, getMyProfile, isLoginMfaChallenge, login, logout, requestPasswordReset, updateMyPreferences, uploadMyAvatar } from './auth'
+export {
+  cancelAuthenticatorSetup,
+  cancelLoginMfa,
+  confirmAuthenticatorSetup,
+  disableAuthenticator,
+  getAdminAuthenticatorUsers,
+  getAuthenticatorStatus,
+  regenerateAuthenticatorRecovery,
+  resetAdminAuthenticator,
+  startAuthenticatorSetup,
+  verifyLoginMfa,
+} from './authenticator'
+export type { AuthenticatorSetup, AuthenticatorStatus, AuthenticatorUser } from './authenticator'
 export { getTableView } from './tableView'
 export { getTableRows, getTableRow, createTableRow, updateTableRow, deleteTableRow, precheckDeleteTableRow, getTableLookups, getTableRowHistory, exportTable } from './tableRows'
 export { downloadTableAsset, getTableRowAssets, modifyTableAsset, uploadTableAsset, viewTableAsset } from './tableAssets'
@@ -21,8 +34,10 @@ export type {
   AuthRole,
   AuthUser,
   ChangePasswordRequest,
+  LoginMfaChallenge,
   LoginRequest,
   LoginResponse,
+  LoginResult,
   NotificationPreference,
   ProfileLogin,
   ProfilePayload,

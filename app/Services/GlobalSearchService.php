@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\ConfigTable;
 use App\Models\Jurisdiction;
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class GlobalSearchService
@@ -94,7 +94,7 @@ class GlobalSearchService
         }
 
         try {
-            $schemaColumns = Schema::getColumns($source);
+            $schemaColumns = SchemaMemo::getColumns($source);
         } catch (Throwable) {
             return null;
         }
@@ -130,7 +130,7 @@ class GlobalSearchService
 
         foreach ($columns as $meta) {
             $key = $meta['key'];
-            if ($meta['related'] !== null && is_string($meta['display']) && Schema::hasColumn($meta['related'], $meta['display'])) {
+            if ($meta['related'] !== null && is_string($meta['display']) && SchemaMemo::hasColumn($meta['related'], $meta['display'])) {
                 $joinIndex++;
                 $alias = 'j'.$joinIndex;
                 $usedAliases[$key] = $alias;
@@ -202,11 +202,16 @@ class GlobalSearchService
                 $value = $data[$column] ?? null;
                 $details[] = $value === null || $value === '' ? 'NULL' : (string) $value;
             }
-            $subtitle = $format !== null && $details !== []
-                ? @vsprintf($format, $details)
-                : implode(' · ', $details);
-            if (! is_string($subtitle)) {
-                $subtitle = implode(' · ', $details);
+            $subtitle = implode(' · ', $details);
+            if ($format !== null && $details !== []) {
+                try {
+                    $formatted = vsprintf($format, $details);
+                    if (is_string($formatted)) {
+                        $subtitle = $formatted;
+                    }
+                } catch (Throwable) {
+                    $subtitle = implode(' · ', $details);
+                }
             }
 
             $items[] = [
@@ -297,12 +302,12 @@ class GlobalSearchService
         }
 
         $candidate = self::TABLE_ALIASES[$name] ?? $name;
-        if (Schema::hasTable($candidate)) {
+        if (SchemaMemo::hasTable($candidate)) {
             return $candidate;
         }
 
         $lower = strtolower($candidate);
-        if ($lower !== $candidate && Schema::hasTable($lower)) {
+        if ($lower !== $candidate && SchemaMemo::hasTable($lower)) {
             return $lower;
         }
 

@@ -9,13 +9,14 @@ use App\Models\SihRoadmapLink;
 use App\Models\SihRoadmapMilestone;
 use App\Models\SihRoadmapQuarter;
 use App\Models\User;
+use App\Support\SchemaMemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -110,7 +111,7 @@ class SihRoadmapService
      */
     public function ensureQuarters(): void
     {
-        if (! Schema::hasTable('sih_roadmap_quarters') || SihRoadmapQuarter::query()->exists()) {
+        if (! SchemaMemo::hasTable('sih_roadmap_quarters') || SihRoadmapQuarter::query()->exists()) {
             return;
         }
 
@@ -118,7 +119,7 @@ class SihRoadmapService
         $end = self::WINDOW_END;
         $now = $this->currentQuarter();
         $points = [[$now['year'], $now['quarter']]];
-        if (Schema::hasTable('sih_roadmap_milestones')) {
+        if (SchemaMemo::hasTable('sih_roadmap_milestones')) {
             $rows = SihRoadmapMilestone::query()->select(['year', 'quarter'])->distinct()->get();
             foreach ($rows as $row) {
                 $points[] = [(int) $row->year, (int) $row->quarter];
@@ -412,7 +413,7 @@ class SihRoadmapService
         DB::transaction(function () use ($id): void {
             $target = SihRoadmapQuarter::query()->find($id);
             if ($target === null) {
-                throw new ModelNotFoundException();
+                throw new ModelNotFoundException;
             }
             $last = SihRoadmapQuarter::query()->orderByDesc('year')->orderByDesc('quarter')->first();
             if ($last === null || (int) $last->ID !== (int) $target->ID) {
@@ -458,7 +459,7 @@ class SihRoadmapService
         $milestone = $this->editable($user, $id);
         $link = SihRoadmapLink::query()->find($linkId);
         if ($link === null || (int) $link->milestone_ID !== (int) $milestone->ID) {
-            throw new ModelNotFoundException();
+            throw new ModelNotFoundException;
         }
         $link->delete();
         $this->touch($milestone, $user);
@@ -490,7 +491,7 @@ class SihRoadmapService
         $milestone = $this->editable($user, $id);
         $comment = SihRoadmapComment::query()->find($commentId);
         if ($comment === null || (int) $comment->milestone_ID !== (int) $milestone->ID) {
-            throw new ModelNotFoundException();
+            throw new ModelNotFoundException;
         }
         $comment->delete();
         $this->touch($milestone, $user);
@@ -545,7 +546,7 @@ class SihRoadmapService
         $attachment = $this->attachmentFor($milestone, $attachmentId);
         $path = $this->directory((int) $milestone->ID).'/'.$attachment->stored_name;
         if (! Storage::disk('local')->exists($path)) {
-            throw new ModelNotFoundException();
+            throw new ModelNotFoundException;
         }
 
         return Storage::disk('local')->path($path);
@@ -575,7 +576,7 @@ class SihRoadmapService
 
         $allowed = $user->isSuperuser()
             || $this->isSihJobTitle((string) ($user->jobtitle ?? ''))
-            || (Schema::hasTable('sih_roadmap_editors') && SihRoadmapEditor::query()->where('user_ID', $user->ID)->exists());
+            || (SchemaMemo::hasTable('sih_roadmap_editors') && SihRoadmapEditor::query()->where('user_ID', $user->ID)->exists());
 
         return $this->editCache[$key] = $allowed;
     }
@@ -677,7 +678,7 @@ class SihRoadmapService
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder<SihRoadmapMilestone>
+     * @return Builder<SihRoadmapMilestone>
      */
     private function milestonesQuery(bool $canEdit)
     {
@@ -809,7 +810,7 @@ class SihRoadmapService
     {
         $milestone = SihRoadmapMilestone::query()->find($id);
         if ($milestone === null || ($milestone->is_hidden && ! $this->canEdit($user))) {
-            throw (new ModelNotFoundException())->setModel(SihRoadmapMilestone::class, [$id]);
+            throw (new ModelNotFoundException)->setModel(SihRoadmapMilestone::class, [$id]);
         }
 
         return $milestone;
@@ -854,7 +855,7 @@ class SihRoadmapService
     {
         $attachment = SihRoadmapAttachment::query()->find($attachmentId);
         if ($attachment === null || (int) $attachment->milestone_ID !== (int) $milestone->ID) {
-            throw new ModelNotFoundException();
+            throw new ModelNotFoundException;
         }
 
         return $attachment;

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class RoadmapAnalystDataService
@@ -76,10 +76,10 @@ class RoadmapAnalystDataService
      */
     public function payload(): array
     {
-        $hasGameType = Schema::hasTable('game_types') && Schema::hasColumn('game_concepts', 'concept_type');
+        $hasGameType = SchemaMemo::hasTable('game_types') && SchemaMemo::hasColumn('game_concepts', 'concept_type');
         $gameTypeSelect = $hasGameType ? 'gt.name AS game_type' : 'NULL AS game_type';
         $gameTypeJoin = $hasGameType ? 'LEFT JOIN game_types gt ON gt.ID = c.concept_type' : '';
-        $segmentSelect = Schema::hasColumn('jurisdictions', 'segment_type')
+        $segmentSelect = SchemaMemo::hasColumn('jurisdictions', 'segment_type')
             ? 'j.segment_type'
             : "CASE
                     WHEN LOWER(COALESCE(j.segment, '')) LIKE 'online%' THEN 'online'

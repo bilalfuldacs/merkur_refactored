@@ -38,6 +38,8 @@ const AdminActiveUsersPage = lazy(() => import('@/pages/AdminOpsPages').then((mo
 const AdminConstraintsPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminConstraintsPage })))
 const AdminFindAttachmentPage = lazy(() => import('@/pages/AdminOpsPages').then((module) => ({ default: module.AdminFindAttachmentPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
+const AuthenticatorPage = lazy(() => import('@/pages/AuthenticatorPage'))
+const AdminAuthenticatorPage = lazy(() => import('@/pages/AdminAuthenticatorPage'))
 const ReportsPage = lazy(() => import('@/pages/ReportsPage'))
 const LatestChangesPage = lazy(() => import('@/pages/LatestChangesPage'))
 const InstallationsReportPage = lazy(() => import('@/pages/InstallationsReportPage'))
@@ -153,9 +155,11 @@ export const router = createBrowserRouter(
             { path: 'active-users', element: <AdminActiveUsersPage /> },
             { path: 'constraints', element: <AdminConstraintsPage /> },
             { path: 'find-attachment', element: <AdminFindAttachmentPage /> },
+            { path: 'authenticator', element: <AdminAuthenticatorPage /> },
           ],
         },
         { path: 'profile', element: <ProfilePage /> },
+        { path: 'profile/authenticator', element: <AuthenticatorPage /> },
         {
           path: 'reports',
           children: [

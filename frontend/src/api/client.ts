@@ -1,4 +1,7 @@
+import { cacheGeneration, cacheTtlMs, clearApiCache, readGetCache, readInflight, writeGetCache, writeInflight } from './cache'
 import { expireSession, getAccessToken } from './session'
+
+export { clearApiCache }
 
 function resolveApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
@@ -18,6 +21,10 @@ function resolveApiBaseUrl(): string {
 }
 
 const apiBaseUrl = resolveApiBaseUrl()
+
+export function getApiBaseUrl(): string {
+  return apiBaseUrl
+}
 
 type LaravelErrorBody = {
   message?: string
@@ -111,7 +118,25 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const token = getAccessToken()
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
 
-  return withLoading(!silent, async () => {
+  const method = (rest.method ?? 'GET').toUpperCase()
+  const cacheable = method === 'GET' && body === undefined
+  const cacheKey = cacheable ? `${token ?? ''}|${path}` : ''
+  const startedGeneration = cacheGeneration()
+
+  if (cacheable) {
+    const cached = readGetCache<T>(cacheKey)
+    if (cached !== undefined) {
+      return cached
+    }
+    const pending = readInflight<T>(cacheKey)
+    if (pending) {
+      return pending
+    }
+  } else if (method !== 'GET') {
+    clearApiCache()
+  }
+
+  const request = withLoading(!silent, async () => {
     const response = await fetch(`${apiBaseUrl}${path}`, {
       ...rest,
       headers: {
@@ -139,8 +164,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       )
     }
 
+    if (cacheable && startedGeneration === cacheGeneration()) {
+      writeGetCache(cacheKey, payload, cacheTtlMs(path))
+    }
+
     return payload as T
   })
+
+  return cacheable ? writeInflight(cacheKey, request) : request
 }
 
 export async function apiFile(path: string): Promise<Blob> {

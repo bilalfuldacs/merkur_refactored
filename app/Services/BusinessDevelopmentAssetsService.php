@@ -3,9 +3,10 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\SchemaMemo;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class BusinessDevelopmentAssetsService
@@ -106,7 +107,7 @@ class BusinessDevelopmentAssetsService
         $this->assertRecord($table, $id);
         $historyTable = $table.'_history';
         $rows = [];
-        if (Schema::hasTable($historyTable)) {
+        if (SchemaMemo::hasTable($historyTable)) {
             $rows = DB::table($historyTable)
                 ->where('ID', $id)
                 ->orderBy('revision')
@@ -158,7 +159,7 @@ class BusinessDevelopmentAssetsService
         return array_reverse($changes);
     }
 
-    public function store(string $table, int $id, User $user, \Illuminate\Http\UploadedFile $file, string $tlp = 'amber'): void
+    public function store(string $table, int $id, User $user, UploadedFile $file, string $tlp = 'amber'): void
     {
         if (! $user->canCreateUpdateItems()) {
             throw new InvalidArgumentException('You cannot add assets.');
@@ -182,7 +183,7 @@ class BusinessDevelopmentAssetsService
 
     private function assertRecord(string $table, int $id): void
     {
-        if (! in_array($table, self::TABLES, true) || $id < 1 || ! Schema::hasTable($table)) {
+        if (! in_array($table, self::TABLES, true) || $id < 1 || ! SchemaMemo::hasTable($table)) {
             throw new InvalidArgumentException('Unknown item.');
         }
         if (! DB::table($table)->where('ID', $id)->exists()) {

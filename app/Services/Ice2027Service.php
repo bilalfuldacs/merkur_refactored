@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\GameConcept;
 use App\Models\Ice2027Competitor;
 use App\Models\Ice2027Evaluation;
 use App\Models\Ice2027Game;
@@ -12,13 +11,15 @@ use App\Models\Ice2027TeamMember;
 use App\Models\ScoutAttendant;
 use App\Models\ScoutEvent;
 use App\Models\ScoutQuestionnaire;
-use App\Models\ScoutQuestionnaireDraft;
 use App\Models\ScoutQuestionnaireHistory;
 use App\Models\User;
+use App\Support\SchemaMemo;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -338,7 +339,7 @@ class Ice2027Service
         $manageLookup = array_fill_keys($manageIds, true);
         $eventId = $this->eventId();
         $syncLegacy = $this->event()->slug === 'ice2027'
-            && Schema::hasColumn('dynamic__users', 'iceattendent2027');
+            && SchemaMemo::hasColumn('dynamic__users', 'iceattendent2027');
 
         DB::transaction(function () use ($keepIds, $manageLookup, $eventId, $syncLegacy) {
             $removeQuery = ScoutAttendant::query()->where('event_ID', $eventId);
@@ -786,7 +787,7 @@ class Ice2027Service
         }
         $this->catalogSynced = true;
 
-        if (Schema::hasTable('scout_questionnaires')) {
+        if (SchemaMemo::hasTable('scout_questionnaires')) {
             $shared = ScoutQuestionnaire::query()
                 ->where('event_ID', $this->eventId())
                 ->get(['competitor_ID', 'payload']);
@@ -999,7 +1000,7 @@ class Ice2027Service
     public function themeWorlds(): array
     {
         $this->seedDefaultThemes();
-        if (! Schema::hasTable('scout_themes')) {
+        if (! SchemaMemo::hasTable('scout_themes')) {
             return self::THEME_WORLDS;
         }
 
@@ -1025,7 +1026,7 @@ class Ice2027Service
     public function rememberTheme(string $theme, int $userId): void
     {
         $theme = $this->catalogLabel($theme);
-        if ($theme === '' || $theme === '__other__' || ! Schema::hasTable('scout_themes')) {
+        if ($theme === '' || $theme === '__other__' || ! SchemaMemo::hasTable('scout_themes')) {
             return;
         }
 
@@ -1039,7 +1040,7 @@ class Ice2027Service
 
     private function seedDefaultThemes(): void
     {
-        if (! Schema::hasTable('scout_themes')) {
+        if (! SchemaMemo::hasTable('scout_themes')) {
             return;
         }
         if (DB::table('scout_themes')->where('event_ID', $this->eventId())->exists()) {
@@ -1413,7 +1414,7 @@ class Ice2027Service
      */
     public function fieldPlayLocations(): array
     {
-        if (! Schema::hasTable('jurisdictions')) {
+        if (! SchemaMemo::hasTable('jurisdictions')) {
             return [];
         }
 
@@ -1430,7 +1431,7 @@ class Ice2027Service
                 'venues' => [],
             ];
         }
-        if ($markets === [] || ! Schema::hasTable('venues')) {
+        if ($markets === [] || ! SchemaMemo::hasTable('venues')) {
             return array_values($markets);
         }
 
@@ -1464,7 +1465,7 @@ class Ice2027Service
      */
     public function questionnaireDrafts(int $teamId, int $competitorId, int $userId, int $onlyAuthorId = 0): array
     {
-        if (! Schema::hasTable('scout_questionnaire_drafts')) {
+        if (! SchemaMemo::hasTable('scout_questionnaire_drafts')) {
             return [];
         }
 
@@ -1479,14 +1480,14 @@ class Ice2027Service
             $query->where('d.updated_by', $onlyAuthorId);
         }
         $rows = $query->get([
-                'd.draft_key',
-                'd.payload',
-                'd.ratings',
-                'd.updated_at',
-                'u.firstname',
-                'u.lastname',
-                'u.username',
-            ]);
+            'd.draft_key',
+            'd.payload',
+            'd.ratings',
+            'd.updated_at',
+            'u.firstname',
+            'u.lastname',
+            'u.username',
+        ]);
 
         $out = [];
         foreach ($rows as $row) {
@@ -1518,7 +1519,7 @@ class Ice2027Service
      */
     public function saveQuestionnaireDraft(int $userId, int $competitorId, string $draftKey, array $product): array
     {
-        if (! Schema::hasTable('scout_questionnaire_drafts')) {
+        if (! SchemaMemo::hasTable('scout_questionnaire_drafts')) {
             throw new InvalidArgumentException('Draft storage is not installed yet.');
         }
         if (! preg_match('/^[A-Za-z0-9:_-]{1,80}$/', $draftKey)) {
@@ -1605,7 +1606,7 @@ class Ice2027Service
 
     public function deleteQuestionnaireDraft(int $userId, int $competitorId, string $draftKey): void
     {
-        if (! Schema::hasTable('scout_questionnaire_drafts')) {
+        if (! SchemaMemo::hasTable('scout_questionnaire_drafts')) {
             return;
         }
         if (! preg_match('/^[A-Za-z0-9:_-]{1,80}$/', $draftKey)) {
@@ -1718,12 +1719,14 @@ class Ice2027Service
                 if ($key !== '' && isset($used[$key]) && (int) ($product['filled_by'] ?? 0) === $userId) {
                     throw new InvalidArgumentException('That game is already on this questionnaire. Pick a different game.');
                 }
+
                 continue;
             }
             if (! isset($previousByKey[$key])) {
                 $product['filled_by'] = $userId;
                 $merged[] = $product;
                 $used[$key] = true;
+
                 continue;
             }
             $used[$key] = true;
@@ -1733,6 +1736,7 @@ class Ice2027Service
                     throw new InvalidArgumentException('That game is already on this questionnaire. Pick a different game.');
                 }
                 $merged[] = $previousByKey[$key];
+
                 continue;
             }
             $product['filled_by'] = $userId;
@@ -1933,7 +1937,7 @@ class Ice2027Service
     private function assignedDraftCards(int $userId): array
     {
         $team = $this->teamForUser($userId);
-        if ($team === null || ! Schema::hasTable('scout_questionnaire_drafts')) {
+        if ($team === null || ! SchemaMemo::hasTable('scout_questionnaire_drafts')) {
             return [];
         }
         $assigned = [];
@@ -1994,7 +1998,7 @@ class Ice2027Service
     private function outsideDraftCards(int $userId): array
     {
         $team = $this->teamForUser($userId);
-        if ($team === null || ! Schema::hasTable('scout_questionnaire_drafts')) {
+        if ($team === null || ! SchemaMemo::hasTable('scout_questionnaire_drafts')) {
             return [];
         }
         $assigned = [];
@@ -4587,10 +4591,12 @@ class Ice2027Service
             if (empty($person['valid_email'])) {
                 $skipped++;
                 $failed[] = (($person['name'] !== '' ? $person['name'] : 'Unknown').' (no company email)');
+
                 continue;
             }
             if ($dryRun) {
                 $sent++;
+
                 continue;
             }
             try {
@@ -4950,7 +4956,7 @@ HTML;
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder<Ice2027Team>
+     * @return Builder<Ice2027Team>
      */
     /**
      * The original tables keep a 16-character event slug next to event_ID.
@@ -4962,7 +4968,7 @@ HTML;
      */
     private function withLegacyEvent(string $table, array $attrs): array
     {
-        if (! Schema::hasColumn($table, 'event')) {
+        if (! SchemaMemo::hasColumn($table, 'event')) {
             return $attrs;
         }
 
@@ -4977,7 +4983,7 @@ HTML;
      */
     private function syncLegacyIceFlag(array $userIds, bool $enabled): void
     {
-        if ($this->event()->slug !== 'ice2027' || $userIds === [] || ! Schema::hasColumn('dynamic__users', 'iceattendent2027')) {
+        if ($this->event()->slug !== 'ice2027' || $userIds === [] || ! SchemaMemo::hasColumn('dynamic__users', 'iceattendent2027')) {
             return;
         }
 
@@ -4990,7 +4996,7 @@ HTML;
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder<Ice2027Competitor>
+     * @return Builder<Ice2027Competitor>
      */
     private function catalogCompetitorsQuery()
     {
@@ -4998,8 +5004,8 @@ HTML;
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     private function applyCatalogCompetitorFilter($query)
     {
@@ -5015,7 +5021,6 @@ HTML;
     }
 
     /**
-     * @param  Ice2027Competitor  $competitor
      * @return array<string, mixed>
      */
     private function competitorArray(Ice2027Competitor $competitor): array
@@ -5035,7 +5040,7 @@ HTML;
     {
         static $has = null;
         if ($has === null) {
-            $has = Schema::hasColumn('ice2027_competitors', 'hidden');
+            $has = SchemaMemo::hasColumn('ice2027_competitors', 'hidden');
         }
 
         return $has;
@@ -5161,6 +5166,7 @@ HTML;
                 if (trim((string) ($product['game_name'] ?? '')) === '') {
                     throw new InvalidArgumentException('Enter the game name for each new product.');
                 }
+
                 continue;
             }
             if ($this->productGameIds($product) === []) {
@@ -5447,7 +5453,7 @@ HTML;
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder<Ice2027Competitor>
+     * @return Builder<Ice2027Competitor>
      */
     private function competitorsQuery()
     {
@@ -6261,25 +6267,21 @@ HTML;
             $workbookSheets[] = '<sheet name="'.$this->xlsxEscape($name).'" sheetId="'.$n.'" r:id="rId'.$n.'"/>';
         }
         $files = [
-            '[Content_Types].xml' =>
-                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                 .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                 .'<Default Extension="xml" ContentType="application/xml"/>'
                 .implode('', $overrides)
                 .'</Types>',
-            '_rels/.rels' =>
-                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
                 .'</Relationships>',
-            'xl/workbook.xml' =>
-                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
                 .' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
                 .'<sheets>'.implode('', $workbookSheets).'</sheets></workbook>',
-            'xl/_rels/workbook.xml.rels' =>
-                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 .implode('', $sheetRels)
                 .'</Relationships>',
@@ -6306,10 +6308,10 @@ HTML;
             $crc = crc32($content) & 0xFFFFFFFF;
             $size = strlen($content);
             $nameLen = strlen($name);
-            $entry = pack('VvvvvvVVVvv', 0x04034b50, 20, 0, 0, 0, 0, $crc, $size, $size, $nameLen, 0)
+            $entry = pack('VvvvvvVVVvv', 0x04034B50, 20, 0, 0, 0, 0, $crc, $size, $size, $nameLen, 0)
                 .$name
                 .$content;
-            $central .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0, 0, 0, 0, $crc, $size, $size, $nameLen, 0, 0, 0, 0, 0, $offset)
+            $central .= pack('VvvvvvvVVVvvvvvVV', 0x02014B50, 20, 20, 0, 0, 0, 0, $crc, $size, $size, $nameLen, 0, 0, 0, 0, 0, $offset)
                 .$name;
             $local .= $entry;
             $offset += strlen($entry);
@@ -6318,7 +6320,7 @@ HTML;
 
         return $local
             .$central
-            .pack('VvvvvVVv', 0x06054b50, 0, 0, $count, $count, strlen($central), strlen($local), 0);
+            .pack('VvvvvVVv', 0x06054B50, 0, 0, $count, $count, strlen($central), strlen($local), 0);
     }
 
     /**
@@ -6372,7 +6374,7 @@ HTML;
             return '';
         }
         try {
-            return \Illuminate\Support\Carbon::parse($at)->format('d M Y H:i');
+            return Carbon::parse($at)->format('d M Y H:i');
         } catch (\Throwable) {
             return (string) $at;
         }

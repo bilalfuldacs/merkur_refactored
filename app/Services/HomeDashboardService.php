@@ -5,10 +5,11 @@ namespace App\Services;
 use App\Models\ConfigReport;
 use App\Models\ConfigTable;
 use App\Models\DynamicPost;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class HomeDashboardService
@@ -22,12 +23,31 @@ class HomeDashboardService
      */
     public function payload(): array
     {
-        return [
+        $cacheKey = 'home-dashboard:'.SchemaMemo::generation();
+
+        try {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        } catch (Throwable) {
+            $cached = null;
+        }
+
+        $payload = [
             'changes' => $this->latestChanges()->all(),
             'reports' => $this->reports()->all(),
             'tables' => $this->tables()->all(),
             'posts' => $this->posts()->all(),
         ];
+
+        try {
+            Cache::put($cacheKey, $payload, 20);
+        } catch (Throwable) {
+            // The live dashboard payload is still returned when cache writes fail.
+        }
+
+        return $payload;
     }
 
     /**
@@ -44,13 +64,13 @@ class HomeDashboardService
 
         foreach ($configs as $config) {
             $table = (string) $config->table;
-            if (! $this->isSafeName($table) || ! Schema::hasTable($table) || ! Schema::hasColumn($table, 'ID') || ! Schema::hasColumn($table, 'mod_date')) {
+            if (! $this->isSafeName($table) || ! SchemaMemo::hasTable($table) || ! SchemaMemo::hasColumn($table, 'ID') || ! SchemaMemo::hasColumn($table, 'mod_date')) {
                 continue;
             }
 
             $preview = collect(explode(',', (string) $config->search_preview_columns))
                 ->map(fn (string $column): string => trim($column))
-                ->filter(fn (string $column): bool => $this->isSafeName($column) && Schema::hasColumn($table, $column))
+                ->filter(fn (string $column): bool => $this->isSafeName($column) && SchemaMemo::hasColumn($table, $column))
                 ->values();
 
             $titleColumn = $preview->first();
@@ -66,7 +86,7 @@ class HomeDashboardService
                 $select[] = "t.{$titleColumn} as title";
             }
 
-            if (Schema::hasColumn($table, 'mod_by')) {
+            if (SchemaMemo::hasColumn($table, 'mod_by')) {
                 $query->leftJoin('dynamic__users as u', 'u.ID', '=', 't.mod_by');
                 $select = array_merge($select, [
                     'u.ID as editor_id',

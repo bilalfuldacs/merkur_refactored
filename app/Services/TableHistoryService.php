@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\ConfigTable;
 use App\Models\User;
 use App\Support\NiceFieldName;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class TableHistoryService
@@ -20,7 +20,7 @@ class TableHistoryService
     {
         $view = $this->schema->payload($table, $user);
         $source = (string) ($view['source'] ?? '');
-        if ($source === '' || ! $this->isSafeName($source) || ! Schema::hasTable($source)) {
+        if ($source === '' || ! $this->isSafeName($source) || ! SchemaMemo::hasTable($source)) {
             throw new InvalidArgumentException('Unknown table.');
         }
 
@@ -96,7 +96,7 @@ class TableHistoryService
 
         foreach ($tables as $config) {
             $name = (string) $config->table;
-            if (! $this->isSafeName($name) || ! Schema::hasTable($name)) {
+            if (! $this->isSafeName($name) || ! SchemaMemo::hasTable($name)) {
                 continue;
             }
 
@@ -150,7 +150,7 @@ class TableHistoryService
 
     public function ensure(string $source): void
     {
-        if (! $this->isSafeName($source) || ! Schema::hasTable($source)) {
+        if (! $this->isSafeName($source) || ! SchemaMemo::hasTable($source)) {
             return;
         }
 
@@ -164,6 +164,7 @@ class TableHistoryService
             }
 
             $this->createTriggers($source, $historyTable);
+            SchemaMemo::flush($historyTable);
         } finally {
             DB::unprepared('SET SESSION sql_mode = '.DB::getPdo()->quote($previousMode));
         }
@@ -336,14 +337,14 @@ class TableHistoryService
         $labels = [];
         foreach ($idsByTable as $relatedTable => $ids) {
             $labels[$relatedTable] = [];
-            if ($ids === [] || ! Schema::hasTable($relatedTable)) {
+            if ($ids === [] || ! SchemaMemo::hasTable($relatedTable)) {
                 continue;
             }
 
             $display = $displayByTable[$relatedTable] ?? 'name';
-            $labelColumn = Schema::hasColumn($relatedTable, (string) $display)
+            $labelColumn = SchemaMemo::hasColumn($relatedTable, (string) $display)
                 ? (string) $display
-                : (Schema::hasColumn($relatedTable, 'name') ? 'name' : 'ID');
+                : (SchemaMemo::hasColumn($relatedTable, 'name') ? 'name' : 'ID');
 
             DB::table($relatedTable)
                 ->select(['ID', $labelColumn])
@@ -372,7 +373,7 @@ class TableHistoryService
             }
         }
 
-        if ($ids === [] || ! Schema::hasTable('dynamic__users')) {
+        if ($ids === [] || ! SchemaMemo::hasTable('dynamic__users')) {
             return [];
         }
 
@@ -450,8 +451,8 @@ class TableHistoryService
 
     private function historySchemaMatches(string $source, string $history): bool
     {
-        $sourceColumns = Schema::getColumnListing($source);
-        $historyColumns = Schema::getColumnListing($history);
+        $sourceColumns = SchemaMemo::getColumnListing($source);
+        $historyColumns = SchemaMemo::getColumnListing($history);
         foreach (array_merge(['action', 'revision'], $sourceColumns) as $column) {
             if (! in_array($column, $historyColumns, true)) {
                 return false;

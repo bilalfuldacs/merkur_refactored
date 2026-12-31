@@ -20,5 +20,18 @@ DirectoryIndex index.php index.html
     RewriteRule . index.php [L,QSA]
 </IfModule>
 
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(js|css|woff2|svg|png|jpg|jpeg|webp|ico)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "^(index\.html|index\.php)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
+
 # Refresh of /login, /field-trials, etc. must not use Apache's SSI 404 page.
 ErrorDocument 404 /merkur_beta/index.php

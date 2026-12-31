@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductPanoramaResource;
 use App\Models\Version;
+use App\Support\SchemaMemo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class ProductPanoramaController extends Controller
 {
@@ -61,7 +61,7 @@ class ProductPanoramaController extends Controller
         $table = (string) $request->query('t', 'versions');
         $id = (int) $request->query('ID', $request->query('id', 0));
         $allowed = ['versions', 'games', 'features', 'builds', 'availabilities', 'version_milestones', 'releases', 'build_milestones'];
-        if ($id < 1 || ! in_array($table, $allowed, true) || ! Schema::hasTable($table)) {
+        if ($id < 1 || ! in_array($table, $allowed, true) || ! SchemaMemo::hasTable($table)) {
             return response()->json(['message' => 'Unknown product link.'], 404);
         }
 

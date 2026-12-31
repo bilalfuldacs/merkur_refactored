@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography'
 import { subscribeLoading } from '@/api'
 import { MerkurSun } from '@/components/brand'
 
-const SHOW_AFTER_MS = 0
+const SHOW_AFTER_MS = 280
 
 export function LoadingProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(0)

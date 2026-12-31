@@ -513,6 +513,14 @@ export default function ProfilePage() {
                     >
                       {t('profile.changePassword', 'Change Password')}
                     </AppButton>
+                    <AppButton
+                      size="small"
+                      data-cy="profile-authenticator"
+                      startIcon={<ShieldOutlinedIcon />}
+                      onClick={() => navigate(APP_PATHS.authenticator)}
+                    >
+                      {t('profile.authenticator', 'Microsoft Authenticator')}
+                    </AppButton>
                   </Box>
                 </Box>
                 <Box>

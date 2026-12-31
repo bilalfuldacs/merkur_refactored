@@ -20,6 +20,8 @@ export const APP_PATHS = {
   adminActiveUsers: '/admin/active-users',
   adminConstraints: '/admin/constraints',
   adminFindAttachment: '/admin/find-attachment',
+  adminAuthenticator: '/admin/authenticator',
+  authenticator: '/profile/authenticator',
   publicFeedback: '/share-feedback',
   deeplink: '/deeplink',
   profile: '/profile',

@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Middleware\AuthenticateMarsToken;
+use App\Http\Middleware\CompressJsonResponse;
+use App\Http\Middleware\ForceHttps;
+use App\Http\Middleware\RestoreAuthorizationHeader;
+use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,11 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend(\App\Http\Middleware\RestoreAuthorizationHeader::class);
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
-        $middleware->append(\App\Http\Middleware\ForceHttps::class);
+        $middleware->prepend(RestoreAuthorizationHeader::class);
+        $middleware->append(SecurityHeaders::class);
+        $middleware->append(ForceHttps::class);
+        $middleware->append(CompressJsonResponse::class);
         $middleware->alias([
-            'mars.token' => \App\Http\Middleware\AuthenticateMarsToken::class,
+            'mars.token' => AuthenticateMarsToken::class,
         ]);
         $middleware->trustProxies(at: '*');
     })
@@ -25,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
-        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $exception, Request $request) {
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
                 return response()->json(['message' => 'Unauthenticated.'], 401);
             }

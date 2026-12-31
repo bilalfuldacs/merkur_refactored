@@ -40,6 +40,7 @@ type AdminLink = {
 
 const LINKS: AdminLink[] = [
   { id: 'users', label: 'Users', description: 'Create and manage accounts.', path: APP_PATHS.adminUsers },
+  { id: 'authenticator', label: 'Reset Authenticator', description: 'Turn off Microsoft Authenticator for a user who lost their phone.', path: APP_PATHS.adminAuthenticator },
   { id: 'roles', label: 'Roles', description: 'Entitlements and system permissions.', path: APP_PATHS.adminRoles },
   { id: 'feedback', label: 'Feedback Admin', description: 'Review submissions, filters, and CSV export.', path: APP_PATHS.feedbackAdmin },
   { id: 'words', label: 'Merkuriosity Words', description: 'Daily quiz word pool.', path: APP_PATHS.merkuriosityWords },

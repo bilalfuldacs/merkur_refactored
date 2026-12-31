@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\SchemaMemo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -66,7 +66,7 @@ class AdminOpsController extends Controller
 
         $table = trim($request->string('table')->toString());
         $id = $request->integer('id');
-        if ($table === '' || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table) || ! Schema::hasTable($table)) {
+        if ($table === '' || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table) || ! SchemaMemo::hasTable($table)) {
             return response()->json(['message' => 'Choose a known table.'], 422);
         }
 
@@ -87,13 +87,13 @@ class AdminOpsController extends Controller
             if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $refTable) || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $refColumn)) {
                 continue;
             }
-            if (! Schema::hasTable($refTable) || ! Schema::hasColumn($refTable, $refColumn) || ! Schema::hasColumn($refTable, 'ID')) {
+            if (! SchemaMemo::hasTable($refTable) || ! SchemaMemo::hasColumn($refTable, $refColumn) || ! SchemaMemo::hasColumn($refTable, 'ID')) {
                 continue;
             }
             $infoColumn = is_string($constraint->info_column) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $constraint->info_column)
                 ? $constraint->info_column
                 : 'ID';
-            $labelColumn = Schema::hasColumn($refTable, $infoColumn) ? $infoColumn : 'ID';
+            $labelColumn = SchemaMemo::hasColumn($refTable, $infoColumn) ? $infoColumn : 'ID';
             $query = DB::table($refTable)->select($labelColumn === 'ID' ? ['ID'] : ['ID', $labelColumn]);
             if ($id > 0) {
                 $query->where($refColumn, $id);
@@ -174,7 +174,7 @@ class AdminOpsController extends Controller
 
     private function loginCount(Carbon $start, Carbon $end): int
     {
-        if (! Schema::hasTable('dynamic__logins')) {
+        if (! SchemaMemo::hasTable('dynamic__logins')) {
             return 0;
         }
 

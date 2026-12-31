@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\Version;
+use App\Support\SchemaMemo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class InstallationReportService
 {
@@ -92,14 +92,14 @@ class InstallationReportService
      */
     private function versions(): array
     {
-        if (! Schema::hasTable('versions')) {
+        if (! SchemaMemo::hasTable('versions')) {
             return [];
         }
 
         $query = Version::query()->orderByDesc('name_SORT');
         $columns = array_values(array_filter(
             ['ID', 'name', 'name2', 'name_name2_COMBINED', 'feat_in_instl_feedback', 'name_SORT'],
-            fn (string $column): bool => Schema::hasColumn('versions', $column),
+            fn (string $column): bool => SchemaMemo::hasColumn('versions', $column),
         ));
 
         return $query->get($columns)->map(function (Version $version): array {
@@ -271,7 +271,7 @@ class InstallationReportService
     private function peopleFor(array $jurisdictionIds): array
     {
         $ids = array_values(array_filter(array_map('intval', $jurisdictionIds)));
-        if ($ids === [] || ! Schema::hasTable('stakes_jurisdictions') || ! Schema::hasTable('dynamic__users')) {
+        if ($ids === [] || ! SchemaMemo::hasTable('stakes_jurisdictions') || ! SchemaMemo::hasTable('dynamic__users')) {
             return [];
         }
 
@@ -320,7 +320,7 @@ class InstallationReportService
         ];
         $payload = ['available' => [], 'intent' => [], 'no_intent' => []];
 
-        if (! Schema::hasTable('availabilities')) {
+        if (! SchemaMemo::hasTable('availabilities')) {
             return $payload;
         }
 
@@ -364,7 +364,7 @@ class InstallationReportService
      */
     private function lastChange(string $table, int $versionId): ?array
     {
-        if (! Schema::hasTable($table)) {
+        if (! SchemaMemo::hasTable($table)) {
             return null;
         }
 

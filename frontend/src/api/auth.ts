@@ -85,9 +85,21 @@ export type LoginResponse = {
   user: AuthUser
 }
 
+export type LoginMfaChallenge = {
+  mfa_required: true
+  mfa_ticket: string
+  expires_in: number
+}
+
+export type LoginResult = LoginResponse | LoginMfaChallenge
+
+export function isLoginMfaChallenge(result: LoginResult): result is LoginMfaChallenge {
+  return 'mfa_required' in result && result.mfa_required === true
+}
+
 /** this function is used to login a user. it takes the credentials as an argument and returns a promise that resolves to the login response*/
-export function login(credentials: LoginRequest): Promise<LoginResponse> {
-  return apiRequest<LoginResponse>('/login', {
+export function login(credentials: LoginRequest): Promise<LoginResult> {
+  return apiRequest<LoginResult>('/login', {
     method: 'POST',
     body: credentials,
   })

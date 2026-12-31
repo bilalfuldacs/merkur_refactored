@@ -1,24 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  cancelLoginMfa,
   clearSession,
   getAccessToken,
   getMe,
   getStoredUser,
+  isLoginMfaChallenge,
   login as loginRequest,
   logout as logoutRequest,
+  verifyLoginMfa,
   setAccessToken,
   setStoredUser,
   subscribeSessionExpired,
   updateMyPreferences,
 } from '@/api'
-import type { AuthUser, LoginRequest } from '@/api'
+import type { AuthUser, LoginMfaChallenge, LoginRequest, LoginResponse } from '@/api'
 import { clearIceOffline } from '@/offline/iceOffline'
 
 type AuthContextValue = {
   user: AuthUser | null
   isAuthenticated: boolean
-  signIn: (credentials: LoginRequest) => Promise<void>
+  signIn: (credentials: LoginRequest) => Promise<LoginMfaChallenge | null>
+  completeMfaSignIn: (ticket: string, code: string) => Promise<void>
+  cancelMfaSignIn: (ticket: string) => Promise<void>
   signOut: () => Promise<void>
   applyUser: (next: AuthUser) => void
   setDecolorizeAvatars: (value: boolean) => Promise<void>
@@ -135,12 +140,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * 3. Persists the Sanctum bearer token to localStorage.
    * 4. Updates both localStorage and React state with the returned user record.
    */
-  const signIn = useCallback(async (credentials: LoginRequest) => {
-    const result = await loginRequest(credentials)
+  const persistSession = useCallback(async (result: LoginResponse) => {
     await clearIceOffline()
     setAccessToken(result.token)
     applyUser(result.user)
   }, [applyUser])
+
+  const signIn = useCallback(async (credentials: LoginRequest) => {
+    const result = await loginRequest(credentials)
+    if (isLoginMfaChallenge(result)) {
+      return result
+    }
+    await persistSession(result)
+    return null
+  }, [persistSession])
+
+  const completeMfaSignIn = useCallback(async (ticket: string, code: string) => {
+    const result = await verifyLoginMfa(ticket, code)
+    await persistSession(result)
+  }, [persistSession])
+
+  const cancelMfaSignIn = useCallback(async (ticket: string) => {
+    try {
+      await cancelLoginMfa(ticket)
+    } catch {
+      // The pending ticket expires on its own if cancel cannot reach the server.
+    }
+  }, [])
 
   /**
    * Terminates the current authenticated session.
@@ -192,11 +218,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: user !== null,
       signIn,
+      completeMfaSignIn,
+      cancelMfaSignIn,
       signOut,
       applyUser,
       setDecolorizeAvatars,
     }),
-    [user, signIn, signOut, applyUser, setDecolorizeAvatars],
+    [user, signIn, completeMfaSignIn, cancelMfaSignIn, signOut, applyUser, setDecolorizeAvatars],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
